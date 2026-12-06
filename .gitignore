@@ -28,3 +28,6 @@ Thumbs.db
 .env.*
 calendar-installer.token
 _notes/
+
+# Local test tooling downloads
+*.whl
