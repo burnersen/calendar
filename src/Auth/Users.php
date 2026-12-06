@@ -114,6 +114,7 @@ final class Users
         $this->db->exec('DELETE FROM remember_tokens WHERE user_id = ?', [$id]);
     }
 
+    /** @param array<string, mixed> $user */
     public static function hasFlag(array $user, string $flag): bool
     {
         return in_array($flag, explode(',', (string) ($user['flags'] ?? '')), true);

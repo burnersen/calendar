@@ -32,12 +32,19 @@ final class SeriesEditor
     {
     }
 
-    /** New single or recurring event. @param array<string, mixed> $data */
+    /**
+     * New single or recurring event.
+     *
+     * @param array<string, mixed> $data
+     */
     public function create(array $data, string $uid): string
     {
         $cal = new VCalendar();
         $cal->PRODID = '-//burnersen//Calendar//EN';
         $ev = $cal->add('VEVENT', ['UID' => $uid]);
+        if (!$ev instanceof VEvent) {
+            throw new \LogicException('vobject did not create a VEVENT');
+        }
         $tz = self::tzFor($data, $this->userTz->getName());
         $ev->add('DTSTAMP', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $ev->add('CREATED', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
@@ -63,7 +70,7 @@ final class SeriesEditor
             return ['update' => $cal->serialize()];
         }
         /** @var VEvent $master */
-        $allDay = Dates::isDateOnly($master->DTSTART);
+        $allDay = Dates::isDateOnly(Dates::start($master));
         return match ($scope) {
             'single' => $this->updateSingle($cal, $master, $data, $occurrence, $allDay),
             'following' => $this->updateFollowing($cal, $master, $data, $occurrence, $allDay, $newUid),
@@ -90,8 +97,8 @@ final class SeriesEditor
             return ['delete' => true];
         }
         /** @var VEvent $master */
-        $allDay = Dates::isDateOnly($master->DTSTART);
-        $first = $master->DTSTART->getDateTime($this->userTz);
+        $allDay = Dates::isDateOnly(Dates::start($master));
+        $first = Dates::start($master)->getDateTime($this->userTz);
         if ($scope === 'following') {
             if (Dates::sameOccurrence($first, $allDay, $occurrence)) {
                 return ['delete' => true];
@@ -105,12 +112,15 @@ final class SeriesEditor
                 $cal->remove($ev);
             }
         }
-        $master->add($this->dateLike($cal, $master->DTSTART, $this->occurrenceDate($occurrence, $master), 'EXDATE'));
+        $master->add($this->dateLike($cal, Dates::start($master), $this->occurrenceDate($occurrence, $master), 'EXDATE'));
         EventMapper::touch($master);
         return ['update' => $cal->serialize()];
     }
 
-    /** @param array<string, mixed> $data @return array{update:string} */
+    /**
+     * @param array<string, mixed> $data
+     * @return array{update:string}
+     */
     private function updateSingle(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay): array
     {
         $override = null;
@@ -125,11 +135,11 @@ final class SeriesEditor
                 unset($override->{$p});
             }
             $origStart = $this->occurrenceDate($occurrence, $master);
-            $override->add($this->dateLike($cal, $master->DTSTART, $origStart, 'RECURRENCE-ID'));
+            $override->add($this->dateLike($cal, Dates::start($master), $origStart, 'RECURRENCE-ID'));
             // The override starts as a copy of this occurrence with its own times.
-            $duration = EventMapper::endOf($master, $master->DTSTART->getDateTime($this->userTz), $allDay, $this->userTz)->getTimestamp()
-                - $master->DTSTART->getDateTime($this->userTz)->getTimestamp();
-            $tzName = Dates::tzidOf($master->DTSTART, $this->userTz->getName());
+            $duration = EventMapper::endOf($master, Dates::start($master)->getDateTime($this->userTz), $allDay, $this->userTz)->getTimestamp()
+                - Dates::start($master)->getDateTime($this->userTz)->getTimestamp();
+            $tzName = Dates::tzidOf(Dates::start($master), $this->userTz->getName());
             $origWall = $allDay ? $origStart->format('Y-m-d') : Dates::wall($origStart, $this->userTz);
             $endWall = $allDay ? $origStart->modify('+' . max(1, intdiv($duration, 86400)) . ' days')->format('Y-m-d') : Dates::wall($origStart->modify('+' . $duration . ' seconds'), $this->userTz);
             EventMapper::applyTimes($override, $origWall, $endWall, $allDay, $this->userTz, $tzName);
@@ -141,7 +151,10 @@ final class SeriesEditor
         return ['update' => $cal->serialize()];
     }
 
-    /** @param array<string, mixed> $data @return array{update:string} */
+    /**
+     * @param array<string, mixed> $data
+     * @return array{update:string}
+     */
     private function updateAll(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay): array
     {
         // The browser sends the times of the occurrence it showed. Move the
@@ -151,7 +164,7 @@ final class SeriesEditor
             $newStart = Dates::parseWall((string) $data['start'], $this->userTz);
             $newEnd = Dates::parseWall((string) $data['end'], $this->userTz);
             $delta = $newStart->getTimestamp() - $origStart->getTimestamp();
-            $masterStart = \DateTimeImmutable::createFromInterface($master->DTSTART->getDateTime($this->userTz));
+            $masterStart = \DateTimeImmutable::createFromInterface(Dates::start($master)->getDateTime($this->userTz));
             $length = $newEnd->getTimestamp() - $newStart->getTimestamp();
             $ms = $masterStart->modify(($delta >= 0 ? '+' : '') . $delta . ' seconds');
             $me = $ms->modify('+' . $length . ' seconds');
@@ -166,10 +179,13 @@ final class SeriesEditor
         return ['update' => $cal->serialize()];
     }
 
-    /** @param array<string, mixed> $data @return array{update:string, create:string}|array{update:string} */
+    /**
+     * @param array<string, mixed> $data
+     * @return array{update:string, create:string}|array{update:string}
+     */
     private function updateFollowing(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay, string $newUid): array
     {
-        $first = $master->DTSTART->getDateTime($this->userTz);
+        $first = Dates::start($master)->getDateTime($this->userTz);
         if (Dates::sameOccurrence($first, $allDay, $occurrence)) {
             return $this->updateAll($cal, $master, $data, $occurrence, $allDay);
         }
@@ -193,7 +209,7 @@ final class SeriesEditor
         }
         // Overrides from this occurrence on move to the new series.
         foreach ($cal->select('VEVENT') as $ev) {
-            if (isset($ev->{'RECURRENCE-ID'}) && $ev->{'RECURRENCE-ID'}->getDateTime($this->userTz) >= $origStart) {
+            if (isset($ev->{'RECURRENCE-ID'}) && Dates::start($ev, 'RECURRENCE-ID')->getDateTime($this->userTz) >= $origStart) {
                 $cal->remove($ev);
                 $ev->UID = $newUid;
                 $newCal->add($ev);
@@ -222,7 +238,7 @@ final class SeriesEditor
             $master->RRULE = $parts;
         }
         foreach ($cal->select('VEVENT') as $ev) {
-            if (isset($ev->{'RECURRENCE-ID'}) && $ev->{'RECURRENCE-ID'}->getDateTime($this->userTz) >= $origStart) {
+            if (isset($ev->{'RECURRENCE-ID'}) && Dates::start($ev, 'RECURRENCE-ID')->getDateTime($this->userTz) >= $origStart) {
                 $cal->remove($ev);
             }
         }
@@ -237,7 +253,7 @@ final class SeriesEditor
                 }
                 $master->remove($prop);
                 foreach ($keep as $d) {
-                    $master->add($this->dateLike($cal, $master->DTSTART, \DateTimeImmutable::createFromInterface($d), $propName));
+                    $master->add($this->dateLike($cal, Dates::start($master), \DateTimeImmutable::createFromInterface($d), $propName));
                 }
             }
         }
@@ -273,10 +289,10 @@ final class SeriesEditor
         $mod = ($delta >= 0 ? '+' : '') . $delta . ' seconds';
         foreach ($cal->select('VEVENT') as $ev) {
             if (isset($ev->{'RECURRENCE-ID'})) {
-                $d = \DateTimeImmutable::createFromInterface($ev->{'RECURRENCE-ID'}->getDateTime($this->userTz))->modify($mod);
+                $d = \DateTimeImmutable::createFromInterface(Dates::start($ev, 'RECURRENCE-ID')->getDateTime($this->userTz))->modify($mod);
                 $old = $ev->{'RECURRENCE-ID'};
                 $ev->remove($old);
-                $ev->add($this->dateLike($cal, $master->DTSTART, $d, 'RECURRENCE-ID'));
+                $ev->add($this->dateLike($cal, Dates::start($master), $d, 'RECURRENCE-ID'));
             }
         }
         foreach ($master->select('EXDATE') as $prop) {
@@ -287,7 +303,7 @@ final class SeriesEditor
             }
             $master->remove($prop);
             foreach ($dates as $d) {
-                $master->add($this->dateLike($cal, $master->DTSTART, $d, 'EXDATE'));
+                $master->add($this->dateLike($cal, Dates::start($master), $d, 'EXDATE'));
             }
         }
     }
@@ -319,7 +335,7 @@ final class SeriesEditor
             $d = \DateTimeImmutable::createFromFormat('!Ymd', $key, $this->userTz);
         } else {
             $d = \DateTimeImmutable::createFromFormat('Ymd\THis\Z', $key, new \DateTimeZone('UTC'));
-            if ($d !== false && Dates::isFloating($master->DTSTART)) {
+            if ($d !== false && Dates::isFloating(Dates::start($master))) {
                 $d = $d->setTimezone($this->userTz);
             }
         }
@@ -340,23 +356,27 @@ final class SeriesEditor
         if (!isset($ev->DTSTART)) {
             return;
         }
-        /** @var DateTimeProp $p */
-        $p = $ev->DTSTART;
-        if ($p->hasTime() && !$p->isFloating() && isset($p['TZID'])) {
-            VTimezoneBuilder::ensure($cal, (string) $p['TZID'], (int) $p->getDateTime()->format('Y'));
+        $p = Dates::prop($ev, 'DTSTART');
+        if ($p !== null && $p->hasTime() && !$p->isFloating() && Dates::param($p, 'TZID') !== '') {
+            VTimezoneBuilder::ensure($cal, Dates::param($p, 'TZID'), (int) $p->getDateTime()->format('Y'));
         }
     }
 
-    /** The zone a changed event is stored in: keep its own, new events get the user's zone. @param array<string, mixed> $data */
+    /**
+     * The zone a changed event is stored in: keep its own, new events get the user's zone.
+     *
+     * @param array<string, mixed> $data
+     */
     private static function tzOfEvent(VEvent $ev, array $data, \DateTimeZone $userTz): string
     {
         if (!empty($data['tz']) && is_string($data['tz']) && ($data['tz'] === 'floating' || $data['tz'] === 'UTC' || in_array($data['tz'], \DateTimeZone::listIdentifiers(), true))) {
-            $current = isset($ev->DTSTART) ? Dates::tzidOf($ev->DTSTART, $userTz->getName()) : '';
+            $current = isset($ev->DTSTART) ? Dates::tzidOf(Dates::prop($ev, 'DTSTART'), $userTz->getName()) : '';
             if ($current === '' || $data['tz'] !== $current) {
                 return $data['tz'];
             }
         }
-        return isset($ev->DTSTART) && $ev->DTSTART->hasTime() ? Dates::tzidOf($ev->DTSTART, $userTz->getName()) : $userTz->getName();
+        $p = Dates::prop($ev, 'DTSTART');
+        return $p !== null && $p->hasTime() ? Dates::tzidOf($p, $userTz->getName()) : $userTz->getName();
     }
 
     /** @param array<string, mixed> $data */

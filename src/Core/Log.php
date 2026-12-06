@@ -25,16 +25,19 @@ final class Log
         self::$dir = $dataDir . '/logs';
     }
 
+    /** @param array<string, mixed> $ctx */
     public static function info(string $msg, array $ctx = []): void
     {
         self::write('INFO', $msg, $ctx);
     }
 
+    /** @param array<string, mixed> $ctx */
     public static function warn(string $msg, array $ctx = []): void
     {
         self::write('WARN', $msg, $ctx);
     }
 
+    /** @param array<string, mixed> $ctx */
     public static function error(string $msg, array $ctx = []): void
     {
         self::write('ERROR', $msg, $ctx);

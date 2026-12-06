@@ -41,10 +41,10 @@ final class VTimezoneBuilder
             (int) (new \DateTimeImmutable($year . '-01-01 00:00:00', new \DateTimeZone('UTC')))->format('U'),
             (int) (new \DateTimeImmutable($year . '-12-31 23:59:59', new \DateTimeZone('UTC')))->format('U')
         );
-        $real = $trans === false ? [] : array_slice($trans, 1); // the first entry is the state at the start
+        $real = array_slice($trans, 1); // the first entry is the state at the start
         if (count($real) < 2) {
-            $offset = $trans !== false && isset($trans[0]) ? (int) $trans[0]['offset'] : 0;
-            $abbr = $trans !== false && isset($trans[0]) ? (string) $trans[0]['abbr'] : 'STD';
+            $offset = isset($trans[0]) ? (int) $trans[0]['offset'] : 0;
+            $abbr = isset($trans[0]) ? (string) $trans[0]['abbr'] : 'STD';
             $std = $cal->createComponent('STANDARD');
             $std->add('DTSTART', '19700101T000000');
             $std->add('TZOFFSETFROM', self::offset($offset));

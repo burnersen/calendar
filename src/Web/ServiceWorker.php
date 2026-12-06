@@ -27,7 +27,7 @@ final class ServiceWorker
         foreach (self::assetFiles($public) as $rel) {
             $files[] = $rel;
         }
-        $version = Version::VERSION === 'dev' ? 'dev-' . self::devStamp($public) : Version::VERSION;
+        $version = Version::isDev() ? 'dev-' . self::devStamp($public) : Version::current();
         $tpl = (string) file_get_contents(__DIR__ . '/sw.template.js');
         $js = strtr($tpl, [
             '__VERSION__' => json_encode($version),

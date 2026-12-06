@@ -107,7 +107,7 @@ final class GenericCalDavProvider extends DavProvider
             'password' => $pass,
             'auth_type' => $type,
         ];
-        $cardStart = $template !== null && ($template['carddav'] ?? '') !== '' ? Templates::fillUrl((string) $template['carddav'], $user) : $url;
+        $cardStart = $template !== null && $template['carddav'] !== '' ? Templates::fillUrl((string) $template['carddav'], $user) : $url;
         return $this->discover($account, $url, $cardStart);
     }
 }

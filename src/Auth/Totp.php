@@ -27,9 +27,7 @@ final class Totp
         }
         $out = '';
         foreach (str_split($bits, 5) as $chunk) {
-            if ($chunk !== '') {
-                $out .= self::ABC[bindec(str_pad($chunk, 5, '0'))];
-            }
+            $out .= self::ABC[bindec(str_pad($chunk, 5, '0'))];
         }
         return $out;
     }

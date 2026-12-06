@@ -34,14 +34,13 @@ final class EventMapper
      */
     public static function toArray(VEvent $ev, ?VEvent $master, \DateTimeZone $userTz, ?\DateTimeInterface $originalStart = null): array
     {
-        /** @var DateTimeProp|null $dtstart */
-        $dtstart = $ev->DTSTART;
+        $dtstart = Dates::prop($ev, 'DTSTART');
         $allDay = Dates::isDateOnly($dtstart);
         $start = $dtstart !== null ? $dtstart->getDateTime($userTz) : new \DateTimeImmutable('now', $userTz);
         $end = self::endOf($ev, $start, $allDay, $userTz);
         $rule = $master !== null ? self::ruleOf($master, $userTz) : null;
         $isRecurring = $master !== null && (isset($master->RRULE) || isset($master->RDATE));
-        $orig = $originalStart ?? (isset($ev->{'RECURRENCE-ID'}) ? $ev->{'RECURRENCE-ID'}->getDateTime($userTz) : $start);
+        $orig = $originalStart ?? (Dates::prop($ev, 'RECURRENCE-ID')?->getDateTime($userTz) ?? $start);
         $type = isset($ev->{self::VACATION_TYPE}) ? strtoupper((string) $ev->{self::VACATION_TYPE}) : '';
 
         return [
@@ -85,21 +84,21 @@ final class EventMapper
     {
         $email = (string) preg_replace('/^mailto:/i', '', (string) $p->getValue());
         return [
-            'name' => isset($p['CN']) ? (string) $p['CN'] : '',
+            'name' => Dates::param($p, 'CN'),
             'email' => $email,
-            'status' => isset($p['PARTSTAT']) ? strtolower((string) $p['PARTSTAT']) : '',
+            'status' => strtolower(Dates::param($p, 'PARTSTAT')),
         ];
     }
 
     public static function endOf(VEvent $ev, \DateTimeInterface $start, bool $allDay, \DateTimeZone $tz): \DateTimeImmutable
     {
         $start = \DateTimeImmutable::createFromInterface($start);
-        if (isset($ev->DTEND)) {
-            /** @var DateTimeProp $p */
-            $p = $ev->DTEND;
+        $p = Dates::prop($ev, 'DTEND');
+        $duration = $ev->DURATION;
+        if ($p !== null) {
             $end = \DateTimeImmutable::createFromInterface($p->getDateTime($tz));
-        } elseif (isset($ev->DURATION)) {
-            $end = $start->add($ev->DURATION->getDateInterval());
+        } elseif ($duration instanceof \Sabre\VObject\Property\ICalendar\Duration) {
+            $end = $start->add($duration->getDateInterval());
         } else {
             // RFC 5545: no end means one day for dates and zero length for date-times.
             $end = $allDay ? $start->modify('+1 day') : $start;
@@ -136,9 +135,6 @@ final class EventMapper
         try {
             $iv = \Sabre\VObject\DateTimeParser::parseDuration((string) $t->getValue());
         } catch (\Throwable) {
-            return null;
-        }
-        if (!$iv instanceof \DateInterval) {
             return null;
         }
         $min = $iv->d * 1440 + $iv->h * 60 + $iv->i + intdiv($iv->s, 60);
@@ -305,7 +301,7 @@ final class EventMapper
         if ($r === null || !in_array(strtoupper((string) ($r['freq'] ?? '')), ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) {
             return;
         }
-        $ev->RRULE = self::buildRule($r, Dates::isDateOnly($ev->DTSTART), $userTz);
+        $ev->RRULE = self::buildRule($r, Dates::isDateOnly(Dates::prop($ev, 'DTSTART')), $userTz);
     }
 
     /** @param array<string, mixed> $r */

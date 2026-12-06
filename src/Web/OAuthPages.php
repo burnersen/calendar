@@ -83,7 +83,7 @@ final class OAuthPages
             ]);
             $existing = (int) ($o['account'] ?? 0);
             if ($existing > 0 && $svc->accounts()->get($existing) !== null) {
-                $old = $svc->accounts()->get($existing) ?? [];
+                $old = $svc->accounts()->get($existing);
                 $account['id'] = $existing;
                 $account['key'] = $old['key'] ?? null;
                 $account['label'] = $old['label'] ?? $account['label'];

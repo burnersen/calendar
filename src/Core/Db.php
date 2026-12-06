@@ -151,7 +151,11 @@ final class Db
         }
     }
 
-    /** Insert or replace by primary key, written for both SQLite and MySQL. */
+    /**
+     * Insert or replace by primary key, written for both SQLite and MySQL.
+     *
+     * @param array<string, mixed> $row
+     */
     public function upsert(string $table, array $row, string $keyCols): void
     {
         $cols = array_keys($row);

@@ -46,6 +46,7 @@ final class CalDavBackend implements CalendarBackend
         return $this->caldav->syncCollection($calendar, $token);
     }
 
+    /** @return array{0:string, 1:string} */
     public function put(string $calendar, ?string $href, string $ics, ?string $etag, string $uid): array
     {
         if ($href === null) {

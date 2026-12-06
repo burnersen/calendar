@@ -90,6 +90,7 @@ final class SystemCheck
         };
     }
 
+    /** @param list<array<string, mixed>> $checks */
     public static function allGood(array $checks): bool
     {
         foreach ($checks as $c) {

@@ -190,7 +190,11 @@ final class CalDav
         return $out;
     }
 
-    /** Fetches one object; used after a PUT that returned no ETag. @return array{etag:string, data:string}|null */
+    /**
+     * Fetches one object; used after a PUT that returned no ETag.
+     *
+     * @return array{etag:string, data:string}|null
+     */
     public function fetch(string $calendarUrl, string $href): ?array
     {
         $all = $this->multiget($calendarUrl, [$href]);

@@ -34,7 +34,6 @@ final class Request
     ) {
     }
 
-    /** @param list<string> $trustedProxies */
     public static function fromGlobals(): self
     {
         $script = (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php');

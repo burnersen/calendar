@@ -72,7 +72,10 @@ final class CardDav
         return $out;
     }
 
-    /** @param list<DavResource> $res @return list<string> */
+    /**
+     * @param list<DavResource> $res
+     * @return list<string>
+     */
     private function cards(array $res): array
     {
         $out = [];

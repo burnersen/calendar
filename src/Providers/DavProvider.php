@@ -64,7 +64,11 @@ abstract class DavProvider implements Provider
         return $client;
     }
 
-    /** Hook for OAuth providers to refresh tokens on 401. @param array<string, mixed> $account */
+    /**
+     * Hook for OAuth providers to refresh tokens on 401.
+     *
+     * @param array<string, mixed> $account
+     */
     protected function onClient(DavClient $client, array &$account): void
     {
     }

@@ -5,7 +5,11 @@
 use Calendar\Core\I18n;
 use Calendar\Core\View;
 
-/** @var string $csrf @var string $error @var string $username */
+/**
+ * @var string $csrf
+ * @var string $error
+ * @var string $username
+ */
 $title = I18n::t('register.title');
 ob_start(); ?>
 <form class="auth-form" method="post" action="<?= View::e(View::url('register')) ?>">

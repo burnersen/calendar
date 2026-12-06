@@ -10,6 +10,10 @@ declare(strict_types=1);
 
 namespace Calendar\Calendar;
 
+use Sabre\VObject\Component;
+use Sabre\VObject\Node;
+use Sabre\VObject\Parameter;
+use Sabre\VObject\Property;
 use Sabre\VObject\Property\ICalendar\DateTime as DateTimeProp;
 
 /**
@@ -28,6 +32,26 @@ final class Dates
         } catch (\Exception) {
             return new \DateTimeZone('Europe/Berlin');
         }
+    }
+
+    /** A date property of a component (DTSTART, DTEND, RECURRENCE-ID), or null when missing or not a date. */
+    public static function prop(Component $c, string $name): ?DateTimeProp
+    {
+        $p = $c->{$name};
+        return $p instanceof DateTimeProp ? $p : null;
+    }
+
+    /** Like prop(), for properties an event must have. */
+    public static function start(Component $c, string $name = 'DTSTART'): DateTimeProp
+    {
+        return self::prop($c, $name) ?? throw new \InvalidArgumentException('missing ' . $name);
+    }
+
+    /** Text of a parameter such as TZID or CN, '' when missing. */
+    public static function param(Node $p, string $name): string
+    {
+        $v = $p instanceof Property ? $p[$name] : null;
+        return $v instanceof Parameter ? (string) $v->getValue() : '';
     }
 
     public static function isDateOnly(?DateTimeProp $p): bool
@@ -53,7 +77,7 @@ final class Dates
         if (str_ends_with((string) $v, 'Z')) {
             return 'UTC';
         }
-        $tzid = isset($p['TZID']) ? (string) $p['TZID'] : '';
+        $tzid = self::param($p, 'TZID');
         if ($tzid === '') {
             return 'UTC';
         }
@@ -104,7 +128,11 @@ final class Dates
         return self::occurrenceKey($d, $allDay) === $key;
     }
 
-    /** First day of each month that [from, to) touches, as Y-m. @return list<string> */
+    /**
+     * First day of each month that [from, to) touches, as Y-m.
+     *
+     * @return list<string>
+     */
     public static function months(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         $out = [];

@@ -17,4 +17,15 @@ namespace Calendar\Core;
 final class Version
 {
     public const VERSION = 'dev';
+
+    /** The running version, typed as a plain string so checks against 'dev' stay meaningful. */
+    public static function current(): string
+    {
+        return self::VERSION;
+    }
+
+    public static function isDev(): bool
+    {
+        return self::current() === 'dev';
+    }
 }

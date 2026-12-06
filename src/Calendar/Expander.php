@@ -69,17 +69,24 @@ final class Expander
             } catch (\Throwable) {
                 continue;
             }
-            $it->fastForward($from);
-            $n = 0;
-            while ($it->valid() && $it->getDtStart() < $to && $n < self::MAX_PER_OBJECT) {
-                $inst = $it->getEventObject();
-                $orig = isset($inst->{'RECURRENCE-ID'}) ? $inst->{'RECURRENCE-ID'}->getDateTime($userTz) : $it->getDtStart();
-                $item = EventMapper::toArray($inst, $master, $userTz, $orig);
-                if ($item['endTs'] > $from->getTimestamp() || $item['startTs'] >= $from->getTimestamp()) {
-                    $out[] = $item;
+            // A pathological rule (every minute for decades) makes sabre stop
+            // with MaxInstancesExceededException: keep what was found so far,
+            // one bad object must not break the whole view.
+            try {
+                $it->fastForward($from);
+                $n = 0;
+                while ($it->valid() && $it->getDtStart() < $to && $n < self::MAX_PER_OBJECT) {
+                    $inst = $it->getEventObject();
+                    $orig = Dates::prop($inst, 'RECURRENCE-ID')?->getDateTime($userTz) ?? $it->getDtStart();
+                    $item = EventMapper::toArray($inst, $master, $userTz, $orig);
+                    if ($item['endTs'] > $from->getTimestamp() || $item['startTs'] >= $from->getTimestamp()) {
+                        $out[] = $item;
+                    }
+                    $it->next();
+                    $n++;
                 }
-                $it->next();
-                $n++;
+            } catch (\Throwable) {
+                continue;
             }
         }
         return $out;

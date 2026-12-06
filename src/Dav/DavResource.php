@@ -60,7 +60,11 @@ final class DavResource
         return $this->props[$clark]->getElementsByTagNameNS($childNs, $childName)->length > 0;
     }
 
-    /** supported-calendar-component-set as a list like ['VEVENT', 'VTODO']. */
+    /**
+     * supported-calendar-component-set as a list like ['VEVENT', 'VTODO'].
+     *
+     * @return list<string>|null
+     */
     public function components(): ?array
     {
         $clark = '{' . MultiStatus::CALDAV . '}supported-calendar-component-set';
@@ -69,9 +73,7 @@ final class DavResource
         }
         $out = [];
         foreach ($this->props[$clark]->getElementsByTagNameNS(MultiStatus::CALDAV, 'comp') as $c) {
-            if ($c instanceof \DOMElement) {
-                $out[] = strtoupper($c->getAttribute('name'));
-            }
+            $out[] = strtoupper($c->getAttribute('name'));
         }
         return $out;
     }

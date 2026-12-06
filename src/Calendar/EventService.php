@@ -118,7 +118,9 @@ final class EventService
     }
 
     /**
-     * Looks a calendar key up. @return array{0:int, 1:array<string, mixed>}
+     * Looks a calendar key up.
+     *
+     * @return array{0:int, 1:array<string, mixed>}
      */
     private function findCalendar(string $key): array
     {

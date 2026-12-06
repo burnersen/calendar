@@ -5,7 +5,12 @@
 use Calendar\Core\I18n;
 use Calendar\Core\View;
 
-/** @var string $csrf @var string $error @var string $username @var bool $registrationOpen */
+/**
+ * @var string $csrf
+ * @var string $error
+ * @var string $username
+ * @var bool $registrationOpen
+ */
 $title = I18n::t('login.title');
 $bye = ($_GET['bye'] ?? '') === '1';
 ob_start(); ?>

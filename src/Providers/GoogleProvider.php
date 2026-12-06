@@ -41,7 +41,7 @@ final class GoogleProvider extends DavProvider
         return $this->oauth !== null;
     }
 
-    protected function allowedHosts(): ?array
+    protected function allowedHosts(): array
     {
         return GoogleOAuth::HOSTS;
     }
@@ -74,6 +74,7 @@ final class GoogleProvider extends DavProvider
         $account['_dirty'] = true;
     }
 
+    /** @param array<string, mixed> $account */
     protected function onClient(DavClient $client, array &$account): void
     {
         $client->onUnauthorized(function () use (&$account): Auth {
@@ -117,6 +118,7 @@ final class GoogleProvider extends DavProvider
         return filter_var($id, FILTER_VALIDATE_EMAIL) ? $id : '';
     }
 
+    /** @param array<string, mixed> $account */
     public function revoke(array $account): void
     {
         if ($this->oauth !== null && ($account['refresh_token'] ?? '') !== '') {

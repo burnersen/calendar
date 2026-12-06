@@ -5,7 +5,10 @@
 use Calendar\Core\I18n;
 use Calendar\Core\View;
 
-/** @var string $csrf @var string $error */
+/**
+ * @var string $csrf
+ * @var string $error
+ */
 $title = I18n::t('totp.title');
 ob_start(); ?>
 <form class="auth-form" method="post" action="<?= View::e(View::url('login/2fa')) ?>">

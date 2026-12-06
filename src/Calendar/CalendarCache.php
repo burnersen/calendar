@@ -48,9 +48,10 @@ final class CalendarCache
     /** @param array{ctag:string, sync_token:string} $server */
     public function refresh(CalendarBackend $backend, string $calendarUrl, array $server): void
     {
-        $changedCtag = $server['ctag'] !== '' && $server['ctag'] !== $this->c['ctag'];
-        $changedToken = $server['sync_token'] !== '' && $server['sync_token'] !== $this->c['sync_token'];
-        if (!$changedCtag && !$changedToken && ($server['ctag'] !== '' || $server['sync_token'] !== '')) {
+        $known = $server['ctag'] !== '' || $server['sync_token'] !== '';
+        $same = ($server['ctag'] === '' || $server['ctag'] === $this->c['ctag'])
+            && ($server['sync_token'] === '' || $server['sync_token'] === $this->c['sync_token']);
+        if ($known && $same) {
             return; // nothing changed on the server
         }
         if ($this->c['sync_token'] !== '' && $server['sync_token'] !== '') {

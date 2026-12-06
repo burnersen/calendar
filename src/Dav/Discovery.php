@@ -85,7 +85,11 @@ final class Discovery
         return array_values(array_unique($out));
     }
 
-    /** DNS SRV (_caldavs._tcp) with an optional TXT path record. @return list<string> */
+    /**
+     * DNS SRV (_caldavs._tcp) with an optional TXT path record.
+     *
+     * @return list<string>
+     */
     private function srv(string $host, string $kind): array
     {
         $out = [];

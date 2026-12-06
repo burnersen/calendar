@@ -39,7 +39,11 @@ interface CalendarBackend
     /** @return array{token:string, changed:list<string>, deleted:list<string>} */
     public function changes(string $calendar, string $token): array;
 
-    /** Creates ($etag null) or updates an event. Returns [href, etag] (etag may be ''). @return array{0:string, 1:string} */
+    /**
+     * Creates ($etag null) or updates an event. Returns [href, etag] (etag may be '').
+     *
+     * @return array{0:string, 1:string}
+     */
     public function put(string $calendar, ?string $href, string $ics, ?string $etag, string $uid): array;
 
     public function delete(string $calendar, string $href, string $etag): void;

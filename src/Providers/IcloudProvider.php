@@ -28,7 +28,7 @@ final class IcloudProvider extends DavProvider
         return 'icloud';
     }
 
-    protected function allowedHosts(): ?array
+    protected function allowedHosts(): array
     {
         return self::HOSTS;
     }

@@ -42,7 +42,7 @@ final class KeyManager
     /** Fast settings for unit tests only. */
     public static function forTests(string $pepper): self
     {
-        return new self($pepper, SODIUM_CRYPTO_PWHASH_OPSLIMIT_MIN, SODIUM_CRYPTO_PWHASH_MEMLIMIT_MIN);
+        return new self($pepper, 1, 8192); // the smallest values libsodium accepts
     }
 
     public static function newSalt(): string

@@ -5,7 +5,11 @@
 use Calendar\Core\I18n;
 use Calendar\Core\View;
 
-/** @var string $code @var string $intro @var string $next */
+/**
+ * @var string $code
+ * @var string $intro
+ * @var string $next
+ */
 $title = I18n::t('recovery.title');
 ob_start(); ?>
 <div class="auth-form">

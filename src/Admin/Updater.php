@@ -49,11 +49,11 @@ final class Updater
             throw new DavException('protocol', 'not JSON');
         }
         $latest = ltrim((string) ($d['tag_name'] ?? ''), 'v');
-        $current = Version::VERSION;
+        $current = Version::current();
         return [
             'current' => $current,
             'latest' => $latest,
-            'newer' => $current !== 'dev' && $latest !== '' && version_compare($latest, $current, '>'),
+            'newer' => !Version::isDev() && $latest !== '' && version_compare($latest, $current, '>'),
             'notes' => mb_substr((string) ($d['body'] ?? ''), 0, 4000),
             'url' => (string) ($d['html_url'] ?? ''),
         ];
