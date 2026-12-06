@@ -1,0 +1,79 @@
+// Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
+// Service worker. Served by PHP (src/Web/ServiceWorker.php), which fills
+// in the version and the list of app files.
+//
+// - App files: cached per version, served from the cache (fast, offline).
+// - The app page: network first, the cached copy when offline.
+// - Texts (/api/i18n): cached, refreshed in the background.
+// - Everything else of the API: network only. The app keeps its own
+//   encrypted offline copy in IndexedDB; nothing personal lands here.
+
+const VERSION = __VERSION__;
+const FILES = __FILES__;
+const CACHE = 'calendar-' + VERSION;
+const SCOPE = new URL(self.registration.scope);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(new URL(f, SCOPE), { cache: 'reload', credentials: 'same-origin' })))));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k.startsWith('calendar-') && k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'skipWaiting') self.skipWaiting();
+});
+
+const appPath = SCOPE.pathname;
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin || !url.pathname.startsWith(appPath)) return;
+  const rel = url.pathname.slice(appPath.length);
+
+  if (rel.startsWith('api/i18n')) {
+    event.respondWith(staleWhileRevalidate(req));
+    return;
+  }
+  if (rel.startsWith('api/') || rel === 'sw.js') return;
+
+  if (req.mode === 'navigate') {
+    // Only the app page itself is kept; sign in pages always come from the server.
+    if (rel !== '' && rel !== 'index.php') return;
+    event.respondWith((async () => {
+      try {
+        const resp = await fetch(req);
+        if (resp.ok && !resp.redirected) {
+          const c = await caches.open(CACHE);
+          c.put(new URL('./', SCOPE), resp.clone());
+        }
+        return resp;
+      } catch {
+        return (await caches.match(new URL('./', SCOPE))) || Response.error();
+      }
+    })());
+    return;
+  }
+  if (rel.startsWith('assets/') || rel === 'manifest.webmanifest') {
+    event.respondWith((async () => {
+      const hit = await caches.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const resp = await fetch(req);
+      if (resp.ok) (await caches.open(CACHE)).put(req, resp.clone());
+      return resp;
+    })());
+  }
+});
+
+async function staleWhileRevalidate(req) {
+  const c = await caches.open(CACHE);
+  const hit = await c.match(req);
+  const net = fetch(req).then((resp) => { if (resp.ok) c.put(req, resp.clone()); return resp; }).catch(() => null);
+  return hit || (await net) || new Response('{"ok":false,"error":"offline"}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+}

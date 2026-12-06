@@ -1,0 +1,56 @@
+# Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
+# Web server rules for the public folder (the document root).
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+AddDefaultCharset utf-8
+
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType font/woff2 .woff2
+    AddType image/svg+xml .svg
+    AddType text/javascript .js
+</IfModule>
+
+# Every request that is not a real file goes to index.php.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Always HTTPS (the app needs it for secure cookies and the PWA).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# Hidden files and helper files are never served.
+<FilesMatch "^(\.|app-root\.local\.php$|.*\.(md|txt|lock|log|sqlite|key|json|dist|tmp)$)">
+    Require all denied
+</FilesMatch>
+<Files "manifest.webmanifest">
+    Require all granted
+</Files>
+
+# Security headers also for static files. PHP sends the same for its pages.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "no-referrer"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+    Header always unset X-Powered-By
+
+    # Assets carry the version in their address (?v=), so they may be cached long.
+    <FilesMatch "\.(css|js|woff2|svg|png|webmanifest)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
+</IfModule>

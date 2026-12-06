@@ -83,7 +83,7 @@ final class Users
     public function listForAdmin(): array
     {
         $out = [];
-        foreach ($this->db->all('SELECT id, username, role, status, created_at, last_login_at FROM users ORDER BY created_at') as $r) {
+        foreach ($this->db->all('SELECT id, username, role, status, created_at, last_login_at, totp_enc FROM users ORDER BY created_at') as $r) {
             $out[] = [
                 'id' => (int) $r['id'],
                 'username' => (string) $r['username'],
@@ -91,6 +91,7 @@ final class Users
                 'status' => (string) $r['status'],
                 'created_at' => (int) $r['created_at'],
                 'last_login_at' => $r['last_login_at'] !== null ? (int) $r['last_login_at'] : null,
+                'totp' => $r['totp_enc'] !== null && $r['totp_enc'] !== '',
             ];
         }
         return $out;
