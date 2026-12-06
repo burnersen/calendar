@@ -21,6 +21,9 @@ final class Auth
     ) {
     }
 
+    /** For "any": the scheme that worked ("basic" or "digest"), once known. */
+    public ?string $resolved = null;
+
     public static function none(): self
     {
         return new self('none');
@@ -36,7 +39,12 @@ final class Auth
         return new self('digest', $user, $pass);
     }
 
-    /** Let cURL pick basic or digest, whatever the server offers. */
+    /**
+     * Whatever the server offers. Basic is sent right away (no extra round
+     * trip, and many servers delay every failed login by a second); only
+     * when the server answers 401 with a Digest challenge does the client
+     * switch, and remembers that in $resolved for the following requests.
+     */
     public static function any(string $user, string $pass): self
     {
         return new self('any', $user, $pass);

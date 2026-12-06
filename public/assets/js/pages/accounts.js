@@ -2,7 +2,7 @@
 // Connected accounts: iCloud, Google, any CalDAV server. The passwords go
 // straight to the server, which encrypts them with the user's key.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t, fdate } from '../core/i18n.js';
 import * as api from '../core/api.js';
 import { section, field, input, select, button, busy } from '../ui/form.js';
@@ -25,7 +25,7 @@ export async function renderAccounts(host, params = {}) {
       ? providerButton('google', 'Google', t('accounts.google_hint'), () => { location.href = api.baseUrl() + 'oauth/google/start'; })
       : null,
     prov.available.includes('caldav') ? providerButton('caldav', t('accounts.caldav'), t('accounts.caldav_hint'), () => caldavForm(host, prov.templates)) : null);
-  host.replaceChildren(
+  fill(host,
     section(t('accounts.yours'), cards.length ? h('div.account-list', cards) : h('p.muted', t('accounts.none_yet'))),
     section(t('accounts.add'), add, prov.available.includes('google') ? null : h('p.muted.small', t('accounts.google_off'))),
     h('p.muted.small', icon('shield'), ' ', t('accounts.privacy')));

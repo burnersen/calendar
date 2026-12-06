@@ -134,7 +134,7 @@ final class ApiRouter
             default => 502,
         };
         if (!in_array($e->reason, ['input', 'conflict'], true)) {
-            Log::info('dav error', ['reason' => $e->reason, 'status' => $e->status]);
+            Log::info('dav error', ['reason' => $e->reason, 'detail' => $e->getMessage(), 'status' => $e->status]);
         }
         return Response::error('dav_' . $e->reason, I18n::t('dav.' . $e->reason), $status);
     }

@@ -3,7 +3,7 @@
 // blocked addresses, system check, updates. It never shows anyone's
 // calendars or accounts: the server does not have those keys.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t, fdate } from '../core/i18n.js';
 import * as api from '../core/api.js';
 import { section, row, field, input, textarea, toggle, segmented, button, busy } from '../ui/form.js';
@@ -17,8 +17,8 @@ export function openAdmin(tab = 'users') {
   const panel = h('div.tab-panel', { role: 'tabpanel' });
   const select = (id) => {
     for (const b of nav.children) b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false');
-    panel.replaceChildren(h('div.loading-line'));
-    ({ users, settings, bans, system })[id](panel).catch((e) => panel.replaceChildren(h('p.notice.notice--error', e.message)));
+    fill(panel, h('div.loading-line'));
+    ({ users, settings, bans, system })[id](panel).catch((e) => fill(panel, h('p.notice.notice--error', e.message)));
   };
   for (const [id, ic] of TABS) nav.append(h('button.tab', { type: 'button', role: 'tab', dataset: { tab: id }, onclick: () => select(id) }, icon(ic), h('span', t('admin.tab.' + id))));
   openSheet({ title: t('admin.title'), body: h('div.page', nav, panel), size: 'full', className: 'sheet--page' });
@@ -42,7 +42,7 @@ async function users(host) {
         h('small', t('admin.user_meta', when(u.created_at), when(u.last_login_at)))),
       me ? null : button(t('admin.actions'), () => userActions(u, host), { kind: 'ghost', small: true, iconName: 'more' }));
   });
-  host.replaceChildren(
+  fill(host,
     section(t('admin.users_count', r.users.length), h('div.user-list', rows)),
     h('p.muted.small', icon('shield'), ' ', t('admin.privacy')));
 }
@@ -109,7 +109,7 @@ async function settings(host) {
   const gid = input({ value: s.google_client_id, autocomplete: 'off', spellcheck: false });
   const gsecret = input({ type: 'password', autocomplete: 'off', placeholder: s.google_secret_set ? t('admin.secret_kept') : '' });
   const redirect = h('code.copyable', r.redirectUri);
-  host.replaceChildren(
+  fill(host,
     section(t('admin.registration'),
       toggle(t('admin.registration_open'), s.registration_open, (v) => save({ registration_open: v }), t('admin.registration_hint'))),
     section(t('admin.caldav'), h('p.muted.small', t('admin.caldav_hint')), policy, domainsField),
@@ -139,7 +139,7 @@ async function bans(host) {
     (b.scope.endsWith(':ip') || b.scope.endsWith(':net')) ? button(t('admin.unblock'), async () => {
       try { await api.post('admin/bans/unblock', { scope: b.scope, key: b.key }); await bans(host); } catch (e) { toastError(e.message); }
     }, { kind: 'ghost', small: true }) : null));
-  host.replaceChildren(section(t('admin.bans'), h('p.muted.small', t('admin.bans_hint')), rows.length ? h('div.user-list', rows) : h('p.muted', t('admin.no_bans'))));
+  fill(host, section(t('admin.bans'), h('p.muted.small', t('admin.bans_hint')), rows.length ? h('div.user-list', rows) : h('p.muted', t('admin.no_bans'))));
 }
 
 async function system(host) {
@@ -148,7 +148,7 @@ async function system(host) {
     h('span.check-dot', { 'aria-hidden': 'true' }), h('span.check-name', c.label), h('span.check-value', c.value),
     c.state !== 'ok' ? h('span.check-hint', c.hint) : null)));
   const upd = h('div.update-box', h('div.loading-line'));
-  host.replaceChildren(
+  fill(host,
     section(t('admin.system'),
       row(t('about.version'), h('code', r.version)),
       row(t('admin.database'), h('code', r.db)),
@@ -157,9 +157,9 @@ async function system(host) {
     section(t('admin.update'), upd));
   try {
     const u = await api.get('admin/update');
-    if (u.disabled) { upd.replaceChildren(h('p.muted.small', t('admin.update_disabled'))); return; }
-    if (!u.newer) { upd.replaceChildren(h('p', icon('check'), ' ', t('admin.up_to_date', u.current))); return; }
-    upd.replaceChildren(
+    if (u.disabled) { fill(upd, h('p.muted.small', t('admin.update_disabled'))); return; }
+    if (!u.newer) { fill(upd, h('p', icon('check'), ' ', t('admin.up_to_date', u.current))); return; }
+    fill(upd,
       h('p', h('strong', t('admin.update_available', u.latest)), ' ', h('a', { href: u.url, target: '_blank', rel: 'noopener' }, t('admin.release_notes'))),
       u.notes ? h('pre.release-notes', u.notes) : null,
       u.install
@@ -175,6 +175,6 @@ async function system(host) {
         }, { kind: 'primary', small: true, iconName: 'download' })
         : h('p.muted.small', t('admin.update_manual')));
   } catch (e) {
-    upd.replaceChildren(h('p.muted.small', t('admin.update_unreachable')));
+    fill(upd, h('p.muted.small', t('admin.update_unreachable')));
   }
 }

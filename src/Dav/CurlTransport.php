@@ -46,7 +46,7 @@ final class CurlTransport implements Transport
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_ENCODING => '',
             CURLOPT_USERAGENT => 'Calendar/' . \Calendar\Core\Version::VERSION . ' (+https://github.com/burnersen/calendar)',
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_PROTOCOLS => str_starts_with(strtolower($url), 'http://') ? CURLPROTO_HTTP : CURLPROTO_HTTPS, // http only reaches here for an admin listed internal server
             CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$respHeaders): int {
                 $p = strpos($line, ':');
                 if ($p !== false) {
@@ -69,7 +69,7 @@ final class CurlTransport implements Transport
         }
         if (isset($options['resolve_ip'])) {
             $host = (string) parse_url($url, PHP_URL_HOST);
-            $port = (int) (parse_url($url, PHP_URL_PORT) ?: 443);
+            $port = (int) (parse_url($url, PHP_URL_PORT) ?: (str_starts_with(strtolower($url), 'http://') ? 80 : 443));
             $ip = $options['resolve_ip'];
             $opts[CURLOPT_RESOLVE] = [trim($host, '[]') . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)];
         }

@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // Password, two-factor sign in, recovery code, sessions, deleting the account.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import * as api from '../core/api.js';
 import * as store from '../core/store.js';
@@ -11,7 +11,7 @@ import { toast, toastError } from '../ui/toast.js';
 
 export async function renderSecurity(host) {
   const st = await api.get('security/status');
-  host.replaceChildren(
+  fill(host,
     section(t('security.password'), passwordForm()),
     section(t('security.totp'),
       h('p.muted.small', t('security.totp_hint')),

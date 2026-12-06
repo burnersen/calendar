@@ -29,11 +29,14 @@ final class UrlGuard
     /**
      * @param list<string>|null $allowedHosts null = any public host; patterns like "*.icloud.com"
      * @param list<int> $extraPorts
+     * @param list<string> $internal origins like "http://192.168.1.5:5232" the admin trusts
+     *        explicitly (config file only): they skip the public address and https rules
      */
     public function __construct(
         private readonly ?array $allowedHosts = null,
         private readonly array $extraPorts = [],
         ?\Closure $resolver = null,
+        private readonly array $internal = [],
     ) {
         $this->resolver = $resolver ?? static function (string $host): array {
             $all = @gethostbynamel($host) ?: [];
@@ -52,6 +55,17 @@ final class UrlGuard
     public function check(string $url): string
     {
         $p = parse_url($url);
+        if (is_array($p) && $this->internal !== [] && !empty($p['host']) && !isset($p['user'])) {
+            $scheme = strtolower($p['scheme'] ?? '');
+            $origin = $scheme . '://' . strtolower($p['host']) . ':' . (int) ($p['port'] ?? ($scheme === 'http' ? 80 : 443));
+            foreach ($this->internal as $o) {
+                $op = parse_url(strtolower(trim($o)));
+                if (is_array($op) && isset($op['scheme'], $op['host']) && $origin === $op['scheme'] . '://' . $op['host'] . ':' . (int) ($op['port'] ?? ($op['scheme'] === 'http' ? 80 : 443))) {
+                    $h = trim($p['host'], '[]');
+                    return filter_var($h, FILTER_VALIDATE_IP) ? $h : (($this->resolver)($h)[0] ?? throw new DavException('dns', 'name not found'));
+                }
+            }
+        }
         if (!is_array($p) || strtolower($p['scheme'] ?? '') !== 'https' || empty($p['host'])) {
             throw new DavException('blocked', 'only https');
         }

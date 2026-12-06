@@ -3,7 +3,7 @@
 // approved, days left, and the best bridge days. Entries are ordinary
 // events (X-CALENDAR-APP-TYPE:VACATION) in the user's own calendar.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t, fdate, fnumber } from '../core/i18n.js';
 import * as api from '../core/api.js';
 import { state, todayKey } from '../core/state.js';
@@ -21,7 +21,7 @@ export function openVacation(year = D.year(todayKey())) {
   const host = h('div.page.vacation');
   const sheet = openSheet({ title: t('vacation.title'), body: host, size: 'full', className: 'sheet--page', onClose: () => off() });
   const off = on('events:changed', () => render(host, year).catch(() => null));
-  render(host, year).catch((e) => host.replaceChildren(h('p.notice.notice--error', e.message)));
+  render(host, year).catch((e) => fill(host, h('p.notice.notice--error', e.message)));
   return sheet;
 }
 
@@ -32,7 +32,7 @@ const dayRange = (e) => {
 };
 
 async function render(host, year) {
-  host.replaceChildren(h('div.loading-line'));
+  fill(host, h('div.loading-line'));
   const [r] = await Promise.all([api.get('vacation', { year }), extras.year(year).catch(() => null)]);
   const s = r.summary;
   const total = s.total || 0;
@@ -70,7 +70,7 @@ async function render(host, year) {
   icon('plus')));
 
   const ent = r.entitlement || {};
-  host.replaceChildren(
+  fill(host,
     h('div.vac-year',
       h('button.icon-btn', { type: 'button', 'aria-label': t('nav.prev_year'), onclick: () => render(host, year - 1) }, icon('chevron-left')),
       h('h3', String(year)),

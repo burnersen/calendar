@@ -94,7 +94,9 @@ final class App
     public function guard(?array $allowedHosts = null, array $extraPorts = []): UrlGuard
     {
         $ports = array_values(array_map('intval', (array) $this->config->get('dav.extra_ports', [])));
-        return new UrlGuard($allowedHosts, array_values(array_unique([...$ports, ...$extraPorts])));
+        /** @var list<string> $internal */
+        $internal = array_values(array_filter((array) $this->config->get('dav.internal_servers', []), 'is_string'));
+        return new UrlGuard($allowedHosts, array_values(array_unique([...$ports, ...$extraPorts])), null, $internal);
     }
 
     /**

@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // General and display settings. Every change is saved at once.
 
-import { h } from '../core/dom.js';
+import { h, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { state, savePrefs } from '../core/state.js';
 import { section, row, select, toggle, segmented, input } from '../ui/form.js';
@@ -57,7 +57,7 @@ export function renderGeneral(host) {
   const dayStart = input({ type: 'number', min: 0, max: 12, value: p.day_start, class: 'input--narrow' });
   dayStart.addEventListener('change', () => save({ day_start: Number(dayStart.value) }));
 
-  host.replaceChildren(
+  fill(host,
     section(t('settings.section.basics'),
       row(t('settings.language'), lang),
       row(t('settings.state'), stateSel, t('settings.state_hint')),
@@ -78,7 +78,7 @@ export function renderDisplay(host) {
   notice.addEventListener('change', () => save({ birthday_notice_days: Number(notice.value) }));
   const flag = (key, label, hint = '') => toggle(label, p[key] !== false, (v) => save({ [key]: v }), hint);
 
-  host.replaceChildren(
+  fill(host,
     section(t('settings.section.look'),
       row(t('settings.theme'), theme),
       flag('page_flip', t('settings.page_flip'), t('settings.page_flip_hint'))),

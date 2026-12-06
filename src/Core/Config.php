@@ -71,6 +71,7 @@ final class Config
                 'extra_ports' => [],
                 'timeout' => 20,
                 'requests_per_minute' => 120,
+                'internal_servers' => [],
             ],
             'trusted_proxies' => [],
             'updates' => [

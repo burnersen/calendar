@@ -53,6 +53,10 @@ return [
         'extra_ports' => [],             // ports besides 443 that custom servers may use, e.g. [8443]
         'timeout' => 20,                 // seconds per request
         'requests_per_minute' => 120,    // per connected account, protects the provider
+        // Servers in your own network (or for tests) that may be reached without
+        // https and on private addresses. Exact origins only, for example
+        // ['http://192.168.1.20:5232']. Leave empty unless you really need it.
+        'internal_servers' => [],
     ],
 
     // Only when the server sits behind a reverse proxy you control:

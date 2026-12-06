@@ -2,7 +2,7 @@
 // Create and edit events: times, calendar, repeat rule, reminders,
 // location, notes, and the vacation marker.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t, weekdayNames } from '../core/i18n.js';
 import { state, todayKey } from '../core/state.js';
 import * as D from '../core/dates.js';
@@ -115,7 +115,7 @@ export function openEditor(opts = {}) {
   const alarmList = h('div.alarm-list');
   const alarmAdd = select([['', t('alarm.add')], ...ALARM_CHOICES.map((m) => [m, alarmText(m)])], '');
   const renderAlarms = () => {
-    alarmList.replaceChildren(...[...alarms].sort((a, b) => a - b).map((m) => h('span.alarm-chip', icon('bell'), alarmText(m),
+    fill(alarmList, ...[...alarms].sort((a, b) => a - b).map((m) => h('span.alarm-chip', icon('bell'), alarmText(m),
       h('button.icon-btn.icon-btn--tiny', { type: 'button', 'aria-label': t('common.remove'), onclick: () => { alarms.delete(m); renderAlarms(); } }, icon('x')))));
   };
   alarmAdd.addEventListener('change', () => { if (alarmAdd.value !== '') alarms.add(Number(alarmAdd.value)); alarmAdd.value = ''; renderAlarms(); });

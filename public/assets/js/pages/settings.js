@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // The settings page: tabs, each tab is its own module.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { openSheet } from '../ui/sheet.js';
 import { renderGeneral, renderDisplay } from './general.js';
@@ -25,10 +25,10 @@ export function openSettings(tab = 'general', params = {}) {
   const body = h('div.page', nav, panel);
   const select = (id) => {
     for (const b of nav.children) b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false');
-    panel.replaceChildren(h('div.loading-line'));
+    fill(panel, h('div.loading-line'));
     const entry = TABS.find((x) => x[0] === id) || TABS[0];
     Promise.resolve(entry[2](panel, params)).catch((e) => {
-      panel.replaceChildren(h('p.notice.notice--error', e.message || t('error.server')));
+      fill(panel, h('p.notice.notice--error', e.message || t('error.server')));
     });
     params = {};
   };

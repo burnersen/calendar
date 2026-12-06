@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // The small month in the sidebar for quick jumps.
 
-import { h, icon } from '../core/dom.js';
+import { h, icon, fill } from '../core/dom.js';
 import { t, fdate, weekdayNames, monthName } from '../core/i18n.js';
 import { emit } from '../core/bus.js';
 import * as D from '../core/dates.js';
@@ -24,7 +24,7 @@ export function miniMonth(host, { shown, selected, todayKey, weekStart, rangeFro
     decorateDay(b, key, { todayKey, weekend: D.weekday(key) >= 6 });
     grid.append(b);
   }
-  host.replaceChildren(
+  fill(host,
     h('div.mm-head',
       h('button.icon-btn', { type: 'button', 'aria-label': t('nav.prev_month'), onclick: () => miniMonth(host, { shown: D.addMonths(first, -1), selected, todayKey, weekStart, rangeFrom, rangeTo }) }, icon('chevron-left')),
       h('span.mm-title', monthName(D.month(first)) + ' ' + D.year(first)),

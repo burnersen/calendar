@@ -73,7 +73,8 @@ final class HttpClient
     {
         $opts = ['resolve_ip' => $ip];
         if (in_array($auth->type, ['basic', 'digest', 'any'], true)) {
-            $opts['auth'] = ['type' => $auth->type, 'user' => $auth->user, 'pass' => $auth->pass];
+            $type = $auth->type === 'any' ? ($auth->resolved ?? 'basic') : $auth->type;
+            $opts['auth'] = ['type' => $type, 'user' => $auth->user, 'pass' => $auth->pass];
         } elseif ($auth->type === 'bearer') {
             $headers['Authorization'] = 'Bearer ' . $auth->token;
         }
@@ -83,6 +84,17 @@ final class HttpClient
                 ($this->beforeRequest)();
             }
             $resp = $this->transport->send($method, $url, $headers, $body, $opts);
+            if ($resp->status === 401 && $auth->type === 'any' && $auth->resolved === null) {
+                // Basic was refused: if the server asks for Digest, try that once.
+                $auth->resolved = 'basic';
+                if (stripos($resp->header('www-authenticate'), 'digest') !== false) {
+                    $auth->resolved = 'digest';
+                    $opts['auth']['type'] = 'digest';
+                    $resp = $this->transport->send($method, $url, $headers, $body, $opts);
+                }
+            } elseif ($resp->status < 400 && $auth->type === 'any') {
+                $auth->resolved ??= $opts['auth']['type'] ?? null;
+            }
             if ($resp->status !== 429 && $resp->status < 500) {
                 return $resp;
             }

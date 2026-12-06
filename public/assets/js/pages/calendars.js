@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // Which calendars are shown, which one holds vacation, new calendars.
 
-import { h } from '../core/dom.js';
+import { h, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import * as api from '../core/api.js';
 import { state, savePrefs } from '../core/state.js';
@@ -31,7 +31,7 @@ export function renderCalendars(host) {
     }),
     h('div.row-actions', button(t('calendars.create'), () => createCalendar(g, host), { kind: 'ghost', iconName: 'plus', small: true }))));
 
-  host.replaceChildren(
+  fill(host,
     groups.length ? null : h('p.notice', t('accounts.none_yet')),
     ...lists,
     section(t('vacation.title'), row(t('settings.vacation_calendar'), vac, t('settings.vacation_calendar_hint'))),

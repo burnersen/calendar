@@ -3,7 +3,7 @@
 // centred panel on larger screens. Built on <dialog>, so focus handling,
 // Escape and the backdrop come from the browser.
 
-import { h, icon, isPhone, reducedMotion } from '../core/dom.js';
+import { h, icon, isPhone, reducedMotion, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 
 /**
@@ -42,7 +42,7 @@ export function openSheet({ title = '', body = null, actions = [], size = 'norma
   };
 
   function renderActions(list) {
-    foot.replaceChildren();
+    fill(foot);
     foot.hidden = list.length === 0;
     for (const a of list) {
       const btn = h('button.btn', { type: 'button', class: a.kind ? 'btn--' + a.kind : '' }, a.icon ? icon(a.icon) : null, a.label);

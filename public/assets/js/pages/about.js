@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // Version, offline copy, keyboard shortcuts, licence.
 
-import { h } from '../core/dom.js';
+import { h, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { state } from '../core/state.js';
 import * as store from '../core/store.js';
@@ -12,7 +12,7 @@ import * as queue from '../data/queue.js';
 
 export function renderAbout(host) {
   const keys = [['←  →', t('keys.turn')], ['T', t('keys.today')], ['D W M Y A', t('keys.views')], ['N', t('keys.new')], ['/', t('keys.search')]];
-  host.replaceChildren(
+  fill(host,
     section(t('about.app'),
       row(t('about.version'), h('code', state.version || 'dev')),
       row(t('about.source'), h('a', { href: 'https://github.com/burnersen/calendar', target: '_blank', rel: 'noopener' }, 'github.com/burnersen/calendar')),

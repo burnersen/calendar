@@ -2,12 +2,13 @@
 // Month view: weeks as rows, events as bars across days. On phones a tap
 // selects a day and lists its events below the grid.
 
-import { h } from '../core/dom.js';
+import { h, fill, isPhone } from '../core/dom.js';
 import { t, fdate, ftime, weekdayNames, monthName } from '../core/i18n.js';
 import { emit } from '../core/bus.js';
 import * as D from '../core/dates.js';
 import { draggable } from '../ui/drag.js';
 import { layoutLanes } from './layout.js';
+import { renderPhoneMonth } from './month-phone.js';
 import { chip, decorateDay, dayBadges, schoolHint, eventTitle, paint, eventClasses, markers } from './common.js';
 
 let selected = null;
@@ -28,12 +29,12 @@ export const monthView = {
     return { main: monthName(D.month(date)), sub: String(D.year(date)) };
   },
   render(ctx) {
-    return renderMonth(ctx);
+    return isPhone() ? renderPhoneMonth(ctx) : renderMonth(ctx);
   },
 };
 
 function maxLanes() {
-  return matchMedia('(max-width: 699px)').matches ? 3 : matchMedia('(min-height: 900px)').matches ? 5 : 4;
+  return matchMedia('(max-width: 699px)').matches ? 2 : matchMedia('(min-height: 900px)').matches ? 5 : 4;
 }
 
 function renderMonth({ date, from, to, events, todayKey, prefs }) {
@@ -101,7 +102,7 @@ function renderMonth({ date, from, to, events, todayKey, prefs }) {
         type: 'button',
         style: { 'grid-column': String(c + 1), 'grid-row': String(lanesMax + 1) },
         onclick: (e) => { e.stopPropagation(); select(root, key, events); emit('day:list', { date: key, events: eventsOn(events, key) }); },
-      }, t('view.more', n));
+      }, matchMedia('(max-width: 699px)').matches ? '+' + n : t('view.more', n));
       layer.append(more);
     });
     row.append(cells, layer);
@@ -128,11 +129,11 @@ function select(root, key, events) {
 /** The list under the grid (phones): the selected day's events. */
 function renderList(list, key, events) {
   const evs = eventsOn(events, key);
-  list.replaceChildren(
+  fill(list,
     h('div.mv-list-head',
       h('strong', fdate(key, { weekday: 'long', day: 'numeric', month: 'long' })),
       h('button.btn.btn--small.btn--ghost', { type: 'button', onclick: () => emit('event:new', { start: key, end: D.addDays(key, 1), allDay: true, askTime: true }) }, t('event.new_short'))),
-    evs.length ? null : h('p.muted.mv-list-empty', t('view.no_events')),
+    ...(evs.length ? [] : [h('p.muted.mv-list-empty', t('view.no_events'))]),
     ...evs.map((ev) => {
       const el = h('button.agenda-item', { type: 'button', class: eventClasses(ev), onclick: () => emit('event:open', { ev, anchor: el }) },
         h('span.agenda-time', ev.allDay ? t('event.all_day_short') : (ev.start.slice(0, 10) === key ? ftime(ev.start) : '…')),

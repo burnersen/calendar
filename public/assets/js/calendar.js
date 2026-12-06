@@ -2,7 +2,7 @@
 // The calendar screen: picks the view, loads what it needs, renders with
 // the page turn, keeps the header, sidebar and hash in step.
 
-import { h, $, icon, isPhone } from './core/dom.js';
+import { h, $, icon, isPhone, fill } from './core/dom.js';
 import { t, fdate } from './core/i18n.js';
 import { on, emit } from './core/bus.js';
 import { state, setView, todayKey, savePrefs } from './core/state.js';
@@ -32,6 +32,8 @@ let tickTimer = 0;
 export function init() {
   stage = $('#stage');
   swipe(stage, (dir) => go(dir));
+  // Phone and desktop lay some views out differently: redraw when crossing over.
+  matchMedia('(max-width: 699px)').addEventListener('change', () => refresh());
   on('nav:go', ({ view, date }) => show(view || state.view, date || state.date));
   on('nav:select', (date) => { state.date = date; writeHash(); updateChrome(); });
   on('event:open', ({ ev }) => openDetail(ev));
@@ -107,7 +109,7 @@ async function render(dir) {
   current = { view: state.view, date: state.date, from, to, today };
   const el = view.render({ date: state.date, from, to, events: evs, todayKey: today, prefs: state.prefs });
   el.classList.add('view');
-  turnPage(stage, () => { stage.replaceChildren(el); el.afterMount?.(); }, dir);
+  turnPage(stage, () => { fill(stage, el); el.afterMount?.(); }, dir);
   renderMini();
 }
 
@@ -133,10 +135,10 @@ export function renderCalendarList() {
   if (!host) return;
   const groups = grouped();
   if (!groups.length) {
-    host.replaceChildren(h('p.muted.side-empty', t('accounts.none_yet')), h('button.btn.btn--small', { type: 'button', onclick: () => emit('page:open', 'accounts') }, t('accounts.add')));
+    fill(host, h('p.muted.side-empty', t('accounts.none_yet')), h('button.btn.btn--small', { type: 'button', onclick: () => emit('page:open', 'accounts') }, t('accounts.add')));
     return;
   }
-  host.replaceChildren(...groups.map((g) => h('div.cal-group',
+  fill(host, ...groups.map((g) => h('div.cal-group',
     h('p.cal-group-title', g.label || g.provider),
     ...g.calendars.map((c) => {
       const box = h('input', { type: 'checkbox', checked: isVisible(c.key) });

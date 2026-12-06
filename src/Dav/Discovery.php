@@ -69,13 +69,15 @@ final class Discovery
         if (!preg_match('~^https?://~i', $startUrl)) {
             $startUrl = 'https://' . $startUrl;
         }
-        $startUrl = (string) preg_replace('~^http://~i', 'https://', $startUrl);
+        // A plain http address stays http: the guard refuses it unless the
+        // admin listed that exact origin in dav.internal_servers.
         $p = parse_url($startUrl);
+        $scheme = strtolower((string) ($p['scheme'] ?? 'https'));
         $host = (string) ($p['host'] ?? '');
         $port = isset($p['port']) ? ':' . $p['port'] : '';
         $out = [$startUrl];
         if ($host !== '') {
-            $out[] = 'https://' . $host . $port . '/.well-known/' . $kind;
+            $out[] = $scheme . '://' . $host . $port . '/.well-known/' . $kind;
             foreach ($this->srv($host, $kind) as $u) {
                 $out[] = $u;
             }

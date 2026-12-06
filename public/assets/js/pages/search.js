@@ -1,7 +1,7 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // Search through the events of the last and next months (also offline).
 
-import { h, debounce } from '../core/dom.js';
+import { h, debounce, fill } from '../core/dom.js';
 import { t, fdate, ftime } from '../core/i18n.js';
 import { state, todayKey } from '../core/state.js';
 import * as D from '../core/dates.js';
@@ -20,9 +20,9 @@ export function openSearch() {
   const run = debounce(async () => {
     await loading;
     const found = events.search(q.value).slice(0, 100);
-    if (q.value.trim().length < 2) { results.replaceChildren(h('p.muted', t('search.hint'))); return; }
-    if (!found.length) { results.replaceChildren(h('p.muted', t('search.none'))); return; }
-    results.replaceChildren(...found.map((ev) => paint(h('button.agenda-item', {
+    if (q.value.trim().length < 2) { fill(results, h('p.muted', t('search.hint'))); return; }
+    if (!found.length) { fill(results, h('p.muted', t('search.none'))); return; }
+    fill(results, ...found.map((ev) => paint(h('button.agenda-item', {
       type: 'button',
       onclick: () => { sheet.close(); openDetail(ev); },
     },

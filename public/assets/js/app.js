@@ -3,7 +3,7 @@
 // calendar screen. Also wires the sidebar, banners, pages and the
 // service worker.
 
-import { h, $, icon } from './core/dom.js';
+import { h, $, icon, fill } from './core/dom.js';
 import { setStrings, t, fdate } from './core/i18n.js';
 import { on, emit } from './core/bus.js';
 import * as api from './core/api.js';
@@ -87,7 +87,7 @@ async function start() {
 
 function showFatal(text) {
   const stage = $('#stage');
-  stage.replaceChildren(h('div.empty-state', icon('cloud-off', 'empty-icon'), h('p', text),
+  fill(stage, h('div.empty-state', icon('cloud-off', 'empty-icon'), h('p', text),
     h('a.btn.btn--primary', { href: api.baseUrl() + 'login' }, t('login.submit'))));
   document.body.classList.add('is-ready');
 }
@@ -143,7 +143,7 @@ function renderBanner() {
       h('span', t('dav.banner.' + (e.reason === 'auth' ? 'auth' : 'other'), name)),
       h('button.btn.btn--small.btn--ghost', { type: 'button', onclick: () => openPage('accounts') }, t('accounts.open'))));
   }
-  host.replaceChildren(...items);
+  fill(host, ...items);
   host.hidden = items.length === 0;
 }
 
@@ -214,8 +214,10 @@ function registerServiceWorker() {
       });
     });
   }).catch(() => null);
+  // Reload only when an update takes over, not on the very first install.
+  const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
 }
 
 start().catch((e) => {

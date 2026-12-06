@@ -94,7 +94,9 @@ final class Installer
         }
         $token = trim((string) @file_get_contents($tokenFile));
         $publicDir = defined('CAL_PUBLIC') ? (string) constant('CAL_PUBLIC') : $root . '/public';
-        $checks = SystemCheck::run($root, $publicDir, $https, time());
+        // Plain HTTP is only accepted on the own machine (development, tests).
+        $local = in_array($req->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true) && preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/', $req->server('HTTP_HOST')) === 1;
+        $checks = SystemCheck::run($root, $publicDir, $https || $local, time());
         $checks = array_values(array_filter($checks, static fn (array $c): bool => $c['id'] !== 'cron'));
 
         $host = $req->server('HTTP_HOST');

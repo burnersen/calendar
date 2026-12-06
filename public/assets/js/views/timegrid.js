@@ -143,7 +143,7 @@ function renderGrid({ from, to, events, todayKey, prefs }, days) {
     } else {
       const showNow = keys.includes(todayKey);
       const minutes = showNow ? Math.max(0, D.minutesOf(D.nowWall(prefs.timezone)) - 90) : (Number(prefs.day_start) || 7) * 60;
-      scroller.scrollTop = (minutes / 60) * px;
+      scroller.scrollTop = Math.max(0, (minutes / 60) * px - 12); // keep the hour label readable
     }
     scroller.addEventListener('scroll', () => { scrollMemo = scroller.scrollTop; }, { passive: true });
   };

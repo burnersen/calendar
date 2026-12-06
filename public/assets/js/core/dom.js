@@ -50,6 +50,12 @@ export function append(el, children) {
   return el;
 }
 
+/** Replaces the children of el; null, undefined and false are skipped (like h()). */
+export function fill(el, ...children) {
+  el.replaceChildren();
+  return append(el, children);
+}
+
 export function clear(el) {
   while (el.firstChild) el.firstChild.remove();
   return el;
