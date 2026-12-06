@@ -1,0 +1,397 @@
+<?php
+
+/*
+ * Calendar (https://github.com/burnersen/calendar)
+ * Copyright (C) 2026 burnersen
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+declare(strict_types=1);
+
+namespace Calendar\Calendar;
+
+use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\Component\VEvent;
+use Sabre\VObject\Property\ICalendar\DateTime as DateTimeProp;
+use Sabre\VObject\Reader;
+
+/**
+ * Edits and deletes inside an existing calendar object, for single events
+ * and for series with the three choices people know from every calendar:
+ *   single     only this occurrence  (override with RECURRENCE-ID, or EXDATE)
+ *   following  this and all after it (old series ends with UNTIL, a new series starts)
+ *   all        the whole series
+ * The result is a list of changes for the backend: the changed object
+ * (or its deletion) and, for "following", one new object.
+ *
+ * Pure text in, text out: no network, easy to test.
+ */
+final class SeriesEditor
+{
+    public function __construct(private readonly \DateTimeZone $userTz)
+    {
+    }
+
+    /** New single or recurring event. @param array<string, mixed> $data */
+    public function create(array $data, string $uid): string
+    {
+        $cal = new VCalendar();
+        $cal->PRODID = '-//burnersen//Calendar//EN';
+        $ev = $cal->add('VEVENT', ['UID' => $uid]);
+        $tz = self::tzFor($data, $this->userTz->getName());
+        $ev->add('DTSTAMP', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        $ev->add('CREATED', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        EventMapper::apply($ev, $data, $this->userTz, $tz, true);
+        $ev->SEQUENCE = 0;
+        $this->addTimezone($cal, $ev);
+        return $cal->serialize();
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array{update?:string, delete?:bool, create?:string}
+     */
+    public function update(string $ics, array $data, string $scope, string $occurrence, string $newUid): array
+    {
+        $cal = self::read($ics);
+        $master = self::master($cal);
+        $recurring = $master !== null && (isset($master->RRULE) || isset($master->RDATE));
+        if (!$recurring || $occurrence === '') {
+            $ev = $master ?? self::firstEvent($cal);
+            EventMapper::apply($ev, $data, $this->userTz, self::tzOfEvent($ev, $data, $this->userTz), true);
+            $this->addTimezone($cal, $ev);
+            return ['update' => $cal->serialize()];
+        }
+        /** @var VEvent $master */
+        $allDay = Dates::isDateOnly($master->DTSTART);
+        return match ($scope) {
+            'single' => $this->updateSingle($cal, $master, $data, $occurrence, $allDay),
+            'following' => $this->updateFollowing($cal, $master, $data, $occurrence, $allDay, $newUid),
+            default => $this->updateAll($cal, $master, $data, $occurrence, $allDay),
+        };
+    }
+
+    /** @return array{update?:string, delete?:bool} */
+    public function delete(string $ics, string $scope, string $occurrence): array
+    {
+        $cal = self::read($ics);
+        $master = self::master($cal);
+        $recurring = $master !== null && (isset($master->RRULE) || isset($master->RDATE));
+        if (!$recurring || $occurrence === '' || $scope === 'all') {
+            if ($master === null && $occurrence !== '') {
+                // Only overrides here (invitation to single occurrences): remove the one asked for.
+                foreach ($cal->select('VEVENT') as $ev) {
+                    if (isset($ev->{'RECURRENCE-ID'}) && self::matches($ev->{'RECURRENCE-ID'}, $occurrence)) {
+                        $cal->remove($ev);
+                    }
+                }
+                return count($cal->select('VEVENT')) > 0 ? ['update' => $cal->serialize()] : ['delete' => true];
+            }
+            return ['delete' => true];
+        }
+        /** @var VEvent $master */
+        $allDay = Dates::isDateOnly($master->DTSTART);
+        $first = $master->DTSTART->getDateTime($this->userTz);
+        if ($scope === 'following') {
+            if (Dates::sameOccurrence($first, $allDay, $occurrence)) {
+                return ['delete' => true];
+            }
+            $this->endSeriesBefore($cal, $master, $occurrence, $allDay);
+            return ['update' => $cal->serialize()];
+        }
+        // single: EXDATE in the same form as DTSTART, and drop an override for it.
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (isset($ev->{'RECURRENCE-ID'}) && self::matches($ev->{'RECURRENCE-ID'}, $occurrence)) {
+                $cal->remove($ev);
+            }
+        }
+        $master->add($this->dateLike($cal, $master->DTSTART, $this->occurrenceDate($occurrence, $master), 'EXDATE'));
+        EventMapper::touch($master);
+        return ['update' => $cal->serialize()];
+    }
+
+    /** @param array<string, mixed> $data @return array{update:string} */
+    private function updateSingle(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay): array
+    {
+        $override = null;
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (isset($ev->{'RECURRENCE-ID'}) && self::matches($ev->{'RECURRENCE-ID'}, $occurrence)) {
+                $override = $ev;
+            }
+        }
+        if ($override === null) {
+            $override = clone $master;
+            foreach (['RRULE', 'RDATE', 'EXDATE', 'EXRULE'] as $p) {
+                unset($override->{$p});
+            }
+            $origStart = $this->occurrenceDate($occurrence, $master);
+            $override->add($this->dateLike($cal, $master->DTSTART, $origStart, 'RECURRENCE-ID'));
+            // The override starts as a copy of this occurrence with its own times.
+            $duration = EventMapper::endOf($master, $master->DTSTART->getDateTime($this->userTz), $allDay, $this->userTz)->getTimestamp()
+                - $master->DTSTART->getDateTime($this->userTz)->getTimestamp();
+            $tzName = Dates::tzidOf($master->DTSTART, $this->userTz->getName());
+            $origWall = $allDay ? $origStart->format('Y-m-d') : Dates::wall($origStart, $this->userTz);
+            $endWall = $allDay ? $origStart->modify('+' . max(1, intdiv($duration, 86400)) . ' days')->format('Y-m-d') : Dates::wall($origStart->modify('+' . $duration . ' seconds'), $this->userTz);
+            EventMapper::applyTimes($override, $origWall, $endWall, $allDay, $this->userTz, $tzName);
+            $cal->add($override);
+        }
+        unset($data['rrule']);
+        EventMapper::apply($override, $data, $this->userTz, self::tzOfEvent($override, $data, $this->userTz), false);
+        $this->addTimezone($cal, $override);
+        return ['update' => $cal->serialize()];
+    }
+
+    /** @param array<string, mixed> $data @return array{update:string} */
+    private function updateAll(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay): array
+    {
+        // The browser sends the times of the occurrence it showed. Move the
+        // whole series by the same distance and keep each occurrence's length.
+        if (isset($data['start'], $data['end']) && (bool) ($data['allDay'] ?? false) === $allDay) {
+            $origStart = $this->occurrenceDate($occurrence, $master);
+            $newStart = Dates::parseWall((string) $data['start'], $this->userTz);
+            $newEnd = Dates::parseWall((string) $data['end'], $this->userTz);
+            $delta = $newStart->getTimestamp() - $origStart->getTimestamp();
+            $masterStart = \DateTimeImmutable::createFromInterface($master->DTSTART->getDateTime($this->userTz));
+            $length = $newEnd->getTimestamp() - $newStart->getTimestamp();
+            $ms = $masterStart->modify(($delta >= 0 ? '+' : '') . $delta . ' seconds');
+            $me = $ms->modify('+' . $length . ' seconds');
+            $data['start'] = $allDay ? $ms->format('Y-m-d') : Dates::wall($ms, $this->userTz);
+            $data['end'] = $allDay ? $me->format('Y-m-d') : Dates::wall($me, $this->userTz);
+            if ($delta !== 0) {
+                $this->shiftExceptions($cal, $master, $delta);
+            }
+        }
+        EventMapper::apply($master, $data, $this->userTz, self::tzOfEvent($master, $data, $this->userTz), true);
+        $this->addTimezone($cal, $master);
+        return ['update' => $cal->serialize()];
+    }
+
+    /** @param array<string, mixed> $data @return array{update:string, create:string}|array{update:string} */
+    private function updateFollowing(VCalendar $cal, VEvent $master, array $data, string $occurrence, bool $allDay, string $newUid): array
+    {
+        $first = $master->DTSTART->getDateTime($this->userTz);
+        if (Dates::sameOccurrence($first, $allDay, $occurrence)) {
+            return $this->updateAll($cal, $master, $data, $occurrence, $allDay);
+        }
+        $origStart = $this->occurrenceDate($occurrence, $master);
+        $remainingCount = $this->remainingCount($cal, $master, $origStart);
+
+        // New series: copy of the master from this occurrence on, with a new UID.
+        $newCal = new VCalendar();
+        $newCal->PRODID = '-//burnersen//Calendar//EN';
+        $new = clone $master;
+        $new->UID = $newUid;
+        unset($new->{'RECURRENCE-ID'}, $new->EXDATE, $new->RDATE);
+        $newCal->add($new);
+        if ($remainingCount !== null && isset($new->RRULE)) {
+            $parts = $new->RRULE->getParts();
+            $parts['COUNT'] = max(1, $remainingCount);
+            $new->RRULE = $parts;
+        }
+        if (!isset($data['rrule'])) {
+            $data['rrule'] = 'keep';
+        }
+        // Overrides from this occurrence on move to the new series.
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (isset($ev->{'RECURRENCE-ID'}) && $ev->{'RECURRENCE-ID'}->getDateTime($this->userTz) >= $origStart) {
+                $cal->remove($ev);
+                $ev->UID = $newUid;
+                $newCal->add($ev);
+            }
+        }
+        $this->endSeriesBefore($cal, $master, $occurrence, $allDay);
+        EventMapper::apply($new, $data, $this->userTz, self::tzOfEvent($new, $data, $this->userTz), true);
+        $new->SEQUENCE = 0;
+        $this->addTimezone($cal, $master);
+        $this->addTimezone($newCal, $new);
+        return ['update' => $cal->serialize(), 'create' => $newCal->serialize()];
+    }
+
+    /** Lets the series end right before the given occurrence (UNTIL), removing later overrides and EXDATEs. */
+    private function endSeriesBefore(VCalendar $cal, VEvent $master, string $occurrence, bool $allDay): void
+    {
+        $origStart = $this->occurrenceDate($occurrence, $master);
+        if (isset($master->RRULE)) {
+            $parts = $master->RRULE->getParts();
+            unset($parts['COUNT']);
+            if ($allDay) {
+                $parts['UNTIL'] = $origStart->modify('-1 day')->format('Ymd');
+            } else {
+                $parts['UNTIL'] = $origStart->modify('-1 second')->setTimezone(new \DateTimeZone('UTC'))->format('Ymd\THis\Z');
+            }
+            $master->RRULE = $parts;
+        }
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (isset($ev->{'RECURRENCE-ID'}) && $ev->{'RECURRENCE-ID'}->getDateTime($this->userTz) >= $origStart) {
+                $cal->remove($ev);
+            }
+        }
+        foreach (['EXDATE', 'RDATE'] as $propName) {
+            foreach ($master->select($propName) as $prop) {
+                /** @var DateTimeProp $prop */
+                $keep = [];
+                foreach ($prop->getDateTimes($this->userTz) as $d) {
+                    if ($d < $origStart) {
+                        $keep[] = $d;
+                    }
+                }
+                $master->remove($prop);
+                foreach ($keep as $d) {
+                    $master->add($this->dateLike($cal, $master->DTSTART, \DateTimeImmutable::createFromInterface($d), $propName));
+                }
+            }
+        }
+        EventMapper::touch($master);
+    }
+
+    /** How many occurrences of a COUNT rule are left from $from on, or null without COUNT. */
+    private function remainingCount(VCalendar $cal, VEvent $master, \DateTimeImmutable $from): ?int
+    {
+        if (!isset($master->RRULE)) {
+            return null;
+        }
+        $parts = $master->RRULE->getParts();
+        if (!isset($parts['COUNT'])) {
+            return null;
+        }
+        $before = 0;
+        try {
+            $it = new \Sabre\VObject\Recur\EventIterator($cal, (string) $master->UID, $this->userTz);
+            while ($it->valid() && $it->getDtStart() < $from && $before < 10000) {
+                $before++;
+                $it->next();
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+        return max(1, (int) $parts['COUNT'] - $before);
+    }
+
+    /** Moves overrides and EXDATEs by $delta seconds when the whole series moves. */
+    private function shiftExceptions(VCalendar $cal, VEvent $master, int $delta): void
+    {
+        $mod = ($delta >= 0 ? '+' : '') . $delta . ' seconds';
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (isset($ev->{'RECURRENCE-ID'})) {
+                $d = \DateTimeImmutable::createFromInterface($ev->{'RECURRENCE-ID'}->getDateTime($this->userTz))->modify($mod);
+                $old = $ev->{'RECURRENCE-ID'};
+                $ev->remove($old);
+                $ev->add($this->dateLike($cal, $master->DTSTART, $d, 'RECURRENCE-ID'));
+            }
+        }
+        foreach ($master->select('EXDATE') as $prop) {
+            /** @var DateTimeProp $prop */
+            $dates = [];
+            foreach ($prop->getDateTimes($this->userTz) as $d) {
+                $dates[] = \DateTimeImmutable::createFromInterface($d)->modify($mod);
+            }
+            $master->remove($prop);
+            foreach ($dates as $d) {
+                $master->add($this->dateLike($cal, $master->DTSTART, $d, 'EXDATE'));
+            }
+        }
+    }
+
+    /** A property with the same value type and time zone as $like (needed for RECURRENCE-ID and EXDATE). */
+    private function dateLike(VCalendar $cal, DateTimeProp $like, \DateTimeImmutable $d, string $name): DateTimeProp
+    {
+        if (!$like->hasTime()) {
+            /** @var DateTimeProp $p */
+            $p = $cal->createProperty($name, $d->format('Ymd'), ['VALUE' => 'DATE']);
+            return $p;
+        }
+        if ($like->isFloating()) {
+            /** @var DateTimeProp $p */
+            $p = $cal->createProperty($name, $d->format('Ymd\THis'));
+            return $p;
+        }
+        $tzName = Dates::tzidOf($like, 'UTC');
+        $target = $tzName === 'UTC' ? new \DateTimeZone('UTC') : Dates::tz($tzName);
+        /** @var DateTimeProp $p */
+        $p = $cal->createProperty($name, $d->setTimezone($target));
+        return $p;
+    }
+
+    /** The original start of an occurrence from its key. */
+    private function occurrenceDate(string $key, VEvent $master): \DateTimeImmutable
+    {
+        if (preg_match('/^\d{8}$/', $key)) {
+            $d = \DateTimeImmutable::createFromFormat('!Ymd', $key, $this->userTz);
+        } else {
+            $d = \DateTimeImmutable::createFromFormat('Ymd\THis\Z', $key, new \DateTimeZone('UTC'));
+            if ($d !== false && Dates::isFloating($master->DTSTART)) {
+                $d = $d->setTimezone($this->userTz);
+            }
+        }
+        if ($d === false) {
+            throw new \InvalidArgumentException('bad occurrence');
+        }
+        return $d->setTimezone($this->userTz);
+    }
+
+    private function matches(\Sabre\VObject\Property $rid, string $key): bool
+    {
+        /** @var DateTimeProp $rid */
+        return Dates::sameOccurrence($rid->getDateTime($this->userTz), !$rid->hasTime(), $key);
+    }
+
+    private function addTimezone(VCalendar $cal, VEvent $ev): void
+    {
+        if (!isset($ev->DTSTART)) {
+            return;
+        }
+        /** @var DateTimeProp $p */
+        $p = $ev->DTSTART;
+        if ($p->hasTime() && !$p->isFloating() && isset($p['TZID'])) {
+            VTimezoneBuilder::ensure($cal, (string) $p['TZID'], (int) $p->getDateTime()->format('Y'));
+        }
+    }
+
+    /** The zone a changed event is stored in: keep its own, new events get the user's zone. @param array<string, mixed> $data */
+    private static function tzOfEvent(VEvent $ev, array $data, \DateTimeZone $userTz): string
+    {
+        if (!empty($data['tz']) && is_string($data['tz']) && ($data['tz'] === 'floating' || $data['tz'] === 'UTC' || in_array($data['tz'], \DateTimeZone::listIdentifiers(), true))) {
+            $current = isset($ev->DTSTART) ? Dates::tzidOf($ev->DTSTART, $userTz->getName()) : '';
+            if ($current === '' || $data['tz'] !== $current) {
+                return $data['tz'];
+            }
+        }
+        return isset($ev->DTSTART) && $ev->DTSTART->hasTime() ? Dates::tzidOf($ev->DTSTART, $userTz->getName()) : $userTz->getName();
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function tzFor(array $data, string $fallback): string
+    {
+        $tz = (string) ($data['tz'] ?? '');
+        return in_array($tz, \DateTimeZone::listIdentifiers(), true) ? $tz : $fallback;
+    }
+
+    private static function read(string $ics): VCalendar
+    {
+        $cal = Reader::read($ics, Reader::OPTION_FORGIVING);
+        if (!$cal instanceof VCalendar) {
+            throw new \InvalidArgumentException('not a calendar');
+        }
+        return $cal;
+    }
+
+    private static function master(VCalendar $cal): ?VEvent
+    {
+        foreach ($cal->select('VEVENT') as $ev) {
+            if (!isset($ev->{'RECURRENCE-ID'})) {
+                /** @var VEvent $ev */
+                return $ev;
+            }
+        }
+        return null;
+    }
+
+    private static function firstEvent(VCalendar $cal): VEvent
+    {
+        foreach ($cal->select('VEVENT') as $ev) {
+            /** @var VEvent $ev */
+            return $ev;
+        }
+        throw new \InvalidArgumentException('no event');
+    }
+}

@@ -1,0 +1,30 @@
+# Dependencies are installed by Composer (the release ZIP ships them)
+/vendor/
+
+# Local configuration and all runtime data never go into Git
+/config/config.php
+/data/*
+!/data/.htaccess
+!/data/index.html
+
+# Build output
+/build/
+/dist/
+
+# Tools and editors
+/.phpunit.cache/
+/.phpstan-cache/
+.phpunit.result.cache
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Never commit secrets
+*.key
+*.pem
+.env
+.env.*
+calendar-installer.token
+_notes/
