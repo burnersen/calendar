@@ -12,6 +12,7 @@ namespace Calendar\Admin;
 
 use Calendar\App;
 use Calendar\Core\Log;
+use Calendar\Core\Version;
 
 /**
  * Updates without anyone pressing a button: after a page or API request
@@ -46,15 +47,54 @@ final class AutoUpdate
     }
 
     /** Runs a check (and an install when there is something newer), once at a time. */
+    /**
+     * The button in Administration: waits for an update that runs already
+     * (same lock as the automatic one), then installs what is newest, free
+     * of the PHP time limit and of the browser leaving. Returns the version.
+     */
+    public function installNow(): string
+    {
+        $lock = $this->lock(true);
+        try {
+            @set_time_limit(300);
+            ignore_user_abort(true);
+            $from = Version::current();
+            $v = $this->updater()->install();
+            if ($v !== $from) {
+                $this->app->settings()->set('update_last', (string) json_encode(['at' => time(), 'from' => $from, 'to' => $v, 'ok' => true]));
+            }
+            return $v;
+        } finally {
+            if ($lock !== null) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
+    /** @return resource|null the held lock; null when it could not be had without waiting */
+    private function lock(bool $wait)
+    {
+        $lockFile = $this->app->config->dataDir() . '/cache/update.lock';
+        @mkdir(dirname($lockFile), 0700, true);
+        $lock = @fopen($lockFile, 'c');
+        if ($lock === false) {
+            return null;
+        }
+        if (!flock($lock, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            return null;
+        }
+        return $lock;
+    }
+
     public function run(): void
     {
         if (!$this->enabled() || !$this->due()) {
             return;
         }
-        $lockFile = $this->app->config->dataDir() . '/cache/update.lock';
-        @mkdir(dirname($lockFile), 0700, true);
-        $lock = @fopen($lockFile, 'c');
-        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        $lock = $this->lock(false);
+        if ($lock === null) {
             return; // another request is on it
         }
         try {

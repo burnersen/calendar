@@ -188,8 +188,8 @@ final class AdminApi extends Handler
             return Response::error('forbidden', I18n::t('error.forbidden'), 403);
         }
         try {
-            $v = $this->updater()->install();
-        } catch (\RuntimeException $e) {
+            $v = (new AutoUpdate($this->app))->installNow();
+        } catch (\Throwable $e) {
             Log::exception($e, 'update');
             return Response::error('update_failed', I18n::t('admin.update_failed'), 500);
         }

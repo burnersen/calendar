@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.16] - 2026-12-13
+
+### Fixed
+- The update button in Administration is more reliable: it waits for an
+  automatic update that is running (same lock), runs free of the PHP time
+  limit and goes on when the browser leaves, and when the connection drops
+  on a long update, the page checks for a few seconds whether the new
+  version runs before it reports an error.
+
 ## [1.1.15] - 2026-12-13
 
 ### Fixed

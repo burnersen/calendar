@@ -170,11 +170,21 @@ async function system(host) {
           const btn = e.currentTarget; // gone after the await below
           if (!(await confirmSheet(t('admin.update_confirm', u.latest)))) return;
           await busy(btn, async () => {
+            let version = null;
             try {
-              const res = await api.post('admin/update');
-              toast(t('admin.updated', res.version), { kind: 'ok' });
-              setTimeout(() => location.reload(), 1500);
-            } catch (err) { toastError(err.message); }
+              version = (await api.post('admin/update')).version;
+            } catch (err) {
+              // The connection may drop on a long update (proxy time limit)
+              // while the server finishes it: ask a few times what runs now.
+              for (let i = 0; i < 12 && !version; i++) {
+                await new Promise((r) => setTimeout(r, 5000));
+                const now = await api.get('admin/update').catch(() => null);
+                if (now && now.current === u.latest) version = now.current;
+              }
+              if (!version) { toastError(err.message); return; }
+            }
+            toast(t('admin.updated', version), { kind: 'ok' });
+            setTimeout(() => location.reload(), 1500);
           });
         }, { kind: 'primary', small: true, iconName: 'download' })
         : h('p.muted.small', t('admin.update_manual')));
