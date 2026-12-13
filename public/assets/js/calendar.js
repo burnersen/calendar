@@ -65,15 +65,9 @@ export function init() {
     titleBlock.tabIndex = 0;
     titleBlock.title = t('nav.title_hint');
     let tapTimer = 0;
-    const overlay = dateOverlay(titleBlock, () => { clearTimeout(tapTimer); tapTimer = 0; });
-    let lastTap = 0;
-    titleBlock.addEventListener('click', (e) => {
-      const now = e.timeStamp || performance.now();
-      const second = now - lastTap < 650;
-      lastTap = now;
-      if (second) { clearTimeout(tapTimer); tapTimer = 0; lastTap = 0; overlay.open(); return; }
-      overlay.arm();
-      tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 420);
+    titleBlock.addEventListener('click', () => {
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; openMonthPicker(); return; }
+      tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 260);
     });
     titleBlock.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToday(titleBlock); }
@@ -105,48 +99,6 @@ function pulse(el) {
   void el.offsetWidth; // restart the animation
   el.classList.add('is-pulse');
   el.addEventListener('animationend', () => el.classList.remove('is-pulse'), { once: true });
-}
-
-/**
- * The system's own date picker (as in the editor). iPhones open it only
- * when the input itself is tapped, so after a first tap an invisible date
- * input lies over the title for a moment: the second tap lands on it.
- */
-function dateOverlay(block, cancelTap) {
-  const input = h('input.title-date', { type: 'date', tabindex: '-1', 'aria-label': t('nav.pick_month') });
-  input.addEventListener('click', (e) => {
-    e.stopPropagation();
-    cancelTap();
-    haptic('light');
-    input.value = state.date;
-    try { input.showPicker?.(); } catch { /* the tap opens it */ }
-  });
-  input.addEventListener('focus', () => { cancelTap(); input.value = state.date; });
-  input.addEventListener('change', () => {
-    const v = input.value;
-    disarm();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-    haptic('select');
-    show(state.view, v, stage.firstElementChild?.jumpTo ? 0 : undefined);
-  });
-  input.addEventListener('blur', () => disarm());
-  block.append(input);
-  let timer = 0;
-  function disarm() { clearTimeout(timer); input.classList.remove('is-armed'); }
-  return {
-    arm() { input.value = state.date; input.classList.add('is-armed'); clearTimeout(timer); timer = setTimeout(() => { if (document.activeElement !== input) disarm(); }, 700); },
-    /** The second tap missed the field: try to open it anyway, else the month sheet. */
-    open() {
-      input.value = state.date;
-      try {
-        if (typeof input.showPicker !== 'function') throw new Error('none');
-        input.showPicker();
-      } catch {
-        disarm();
-        openMonthPicker();
-      }
-    },
-  };
 }
 
 /** A sheet with a year switch and the twelve months. */

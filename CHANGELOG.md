@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.10] - 2026-12-13
+
+### Changed
+- Double tap on the title opens the month sheet again (as in 1.1.6); the
+  system date picker there did not open reliably on iPhones.
+
 ## [1.1.9] - 2026-12-13
 
 ### Fixed
