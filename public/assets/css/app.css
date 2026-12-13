@@ -16,25 +16,11 @@
 .brand-ribbon { fill: var(--accent); }
 .brand-name { font-family: var(--serif); font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
 .side-new { justify-content: center; }
-.side-section { display: grid; gap: 6px; }
-.side-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 0 6px; }
-.side-empty { font-size: 13px; padding: 0 6px 6px; }
-.cal-group { display: grid; gap: 1px; margin-bottom: 8px; }
-.cal-group-title { font-size: 12.5px; color: var(--ink-3); padding: 4px 8px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-s); cursor: pointer; font-size: 14px; }
-.cal-item:hover { background: var(--paper-2); }
-.cal-item input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.cal-check { width: 16px; height: 16px; border-radius: 5px; border: 2px solid var(--c); flex: none; transition: background .15s; display: grid; place-items: center; }
-.cal-item input:checked + .cal-check { background: var(--c); }
-.cal-item input:checked + .cal-check::after { content: ""; width: 7px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
-.cal-item input:focus-visible + .cal-check { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cal-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-ro .icon { width: 14px; height: 14px; color: var(--ink-3); }
-.side-links { display: grid; gap: 2px; margin-top: auto; }
+.side-links { display: grid; gap: 2px; margin-top: 6px; }
 .side-link { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--ink-2); font-weight: 550; text-align: left; }
 .side-link:hover { background: var(--paper-2); color: var(--ink); }
 .side-link .icon { color: var(--ink-3); }
-.side-user { display: flex; align-items: center; gap: 10px; padding: 10px 4px 0 10px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
+.side-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 4px 0 10px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
 .side-user-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-scrim { display: none; }
 
@@ -355,7 +341,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 .ptr.is-loading .icon { animation: spin .9s linear infinite; }
 
 @media (hover: none) {
-  .side-link:hover, .cal-item:hover, .tab:hover:not([aria-selected=true]) { background: transparent; }
+  .side-link:hover, .tab:hover:not([aria-selected=true]) { background: transparent; }
   .provider:hover { border-color: var(--line); box-shadow: none; transform: none; }
   .choice:hover { border-color: var(--line); background: var(--raise); }
 }

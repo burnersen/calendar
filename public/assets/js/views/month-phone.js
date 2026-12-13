@@ -26,6 +26,16 @@ const MAX_DOTS = 4;
 const ROW = 40;
 const EDGE = 1800; // px before the end of the list where the next month loads
 
+// The glide after letting go: starts at the finger's speed and eases out
+// long and soft, like a native pager (not a fixed quick snap).
+const GLIDE = 'cubic-bezier(.22, .9, .3, 1)';
+const SPRING_BACK = 'cubic-bezier(.3, 1.25, .5, 1)';
+function glideTime(rest, v) {
+  const speed = Math.abs(v); // px per ms when the finger let go
+  const t1 = speed > 0.2 ? (rest / speed) * 2.2 : 420;
+  return Math.round(Math.min(480, Math.max(300, t1)));
+}
+
 let folded = localStorage.getItem(FOLD_KEY) === '1';
 
 export function renderPhoneMonth(ctx) {
@@ -139,7 +149,7 @@ export function renderPhoneMonth(ctx) {
   }
 
   /** Moves the grid one unit (month or week) in dir; from: where the finger left the track (px offset). */
-  function slide(dir, from = 0) {
+  function slide(dir, from = 0, v = 0) {
     settle();
     const w = width();
     const next = neighbour(anchor, dir);
@@ -157,7 +167,7 @@ export function renderPhoneMonth(ctx) {
     const anim = track.animate([
       { transform: `translate3d(${-w + from}px, 0, 0)` },
       { transform: `translate3d(${-w - dir * w}px, 0, 0)` },
-    ], { duration: Math.max(160, 320 * (1 - Math.abs(from) / w)), easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    ], { duration: glideTime(w - Math.abs(from), v), easing: GLIDE });
     sliding = anim;
     anim.finished.then(() => { if (pending === done) { pending = null; sliding = null; done(); } }, () => null);
   }
@@ -243,10 +253,10 @@ export function renderPhoneMonth(ctx) {
     if (go) {
       const dir = dx < 0 ? 1 : -1;
       haptic('select');
-      slide(dir, dx);
+      slide(dir, dx, v);
       afterGridMove(dir);
     } else {
-      track.animate([{ transform: `translate3d(${-w + dx}px, 0, 0)` }, { transform: `translate3d(${-w}px, 0, 0)` }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      track.animate([{ transform: `translate3d(${-w + dx}px, 0, 0)` }, { transform: `translate3d(${-w}px, 0, 0)` }], { duration: 340, easing: SPRING_BACK });
       rest();
     }
   }

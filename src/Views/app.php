@@ -44,10 +44,6 @@ $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year'
       <span class="brand-name"><?= $t('app.name') ?></span>
     </div>
     <button class="btn btn--primary btn--block side-new" type="button" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><?= $t('event.new') ?></button>
-    <div class="side-section">
-      <p class="side-title"><?= $t('nav.calendars') ?></p>
-      <div class="calendar-list" id="calendar-list"></div>
-    </div>
     <nav class="side-links">
       <button type="button" class="side-link" data-page="vacation"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><?= $t('vacation.title') ?></button>
       <button type="button" class="side-link" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><?= $t('settings.title') ?></button>

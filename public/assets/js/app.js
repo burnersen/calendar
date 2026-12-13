@@ -76,7 +76,6 @@ async function start() {
 
   wireShell();
   cal.init();
-  cal.renderCalendarList();
   // Every start begins today, in the preferred view (an old date in the address is ignored).
   cal.show(state.prefs.default_view || 'month', todayKey(), 0);
   document.body.classList.add('is-ready');

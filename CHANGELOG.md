@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-13
+
+### Changed
+- The calendar list in the side menu is gone; showing and hiding calendars
+  lives in Settings, Calendars.
+- Swiping through months glides longer and softer and springs back gently.
+
 ## [1.1.3] - 2026-12-13
 
 ### Changed

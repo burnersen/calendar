@@ -5,11 +5,11 @@
 import { h, $, icon, isPhone, fill } from './core/dom.js';
 import { t, fdate, monthName } from './core/i18n.js';
 import { on, emit } from './core/bus.js';
-import { state, setView, todayKey, savePrefs } from './core/state.js';
+import { state, setView, todayKey } from './core/state.js';
 import * as D from './core/dates.js';
 import * as events from './data/events.js';
 import * as extras from './data/extras.js';
-import { all as allCalendars, grouped, isVisible } from './data/calendars.js';
+import { all as allCalendars } from './data/calendars.js';
 import { turnPage } from './ui/flip.js';
 import { swipe } from './ui/drag.js';
 import { pullToRefresh } from './ui/pull.js';
@@ -43,7 +43,7 @@ export function init() {
   on('event:new', (opts) => openEditor(opts));
   on('event:move', ({ ev, start, end, allDay }) => actions.move(ev, start, end, allDay));
   on('events:changed', () => refresh());
-  on('calendars:changed', () => { renderCalendarList(); refresh(); });
+  on('calendars:changed', () => refresh());
   on('extras:changed', () => refresh());
   on('state:prefs', (changes) => {
     if ('week_start' in changes || 'state' in changes || 'lang' in changes || 'show_school' in changes) extras.invalidate();
@@ -265,7 +265,7 @@ function liveSwipe() {
     end(dir, dx) {
       const side = dir > 0 ? 'next' : 'prev';
       const target = dir ? shown[side] : null;
-      const timing = { duration: dir ? Math.max(180, 340 * (1 - Math.abs(dx) / width)) : 240, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+      const timing = dir ? { duration: Math.max(300, 460 * (1 - Math.abs(dx) / width)), easing: 'cubic-bezier(.22, .9, .3, 1)' } : { duration: 340, easing: 'cubic-bezier(.3, 1.25, .5, 1)' };
       if (dir && !target) {
         // Not built yet (slow connection): turn the page the usual way.
         cleanup();
@@ -320,26 +320,6 @@ function updateChrome() {
 }
 
 
-export function renderCalendarList() {
-  const host = $('#calendar-list');
-  if (!host) return;
-  const groups = grouped();
-  if (!groups.length) {
-    fill(host, h('p.muted.side-empty', t('accounts.none_yet')), h('button.btn.btn--small', { type: 'button', onclick: () => emit('page:open', 'accounts') }, t('accounts.add')));
-    return;
-  }
-  fill(host, ...groups.map((g) => h('div.cal-group',
-    h('p.cal-group-title', g.label || g.provider),
-    ...g.calendars.map((c) => {
-      const box = h('input', { type: 'checkbox', checked: isVisible(c.key) });
-      box.addEventListener('change', () => {
-        const hidden = new Set(state.prefs.hidden_calendars || []);
-        if (box.checked) hidden.delete(c.key); else hidden.add(c.key);
-        savePrefs({ hidden_calendars: [...hidden] }).catch(() => null);
-      });
-      return h('label.cal-item', { style: { '--c': c.color } }, box, h('span.cal-check', { 'aria-hidden': 'true' }), h('span.cal-name', c.name), c.writable ? null : h('span.cal-ro', { title: t('event.readonly') }, icon('lock')));
-    }))));
-}
 
 function writeHash() {
   const h1 = '#' + state.view + '/' + state.date;
