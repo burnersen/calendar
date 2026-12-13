@@ -5,6 +5,42 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- Four designs, each light and dark: Papier, Klar (cool white and blue, system
+  font), Wald (green) and Mitternacht (night blue, violet). Settings, Display.
+- Automatic updates: when the app is opened (at most every five minutes) the
+  server installs a newer release by itself, with backup, check and rollback;
+  a fatal error of a fresh version puts the backup back too. Open apps switch
+  to the new version by themselves. Can be switched off by the administrator.
+- Phone month view: swipe the grid left and right through the months, it
+  follows the finger; the list below scrolls without end into the future and
+  the past, and grid and list stay in step. Pull the grid up to fold it to one
+  week, down to unfold it and down once more to refresh.
+- Every view follows the finger when swiping, with the next and previous page
+  already beside it, and glides on or back on release.
+- Faster sync: a quiet check every 30 seconds while the app is open, a fresh
+  one when it comes back to the front, on pull to refresh and on "Today".
+  Views redraw only when something changed.
+- Haptic feedback on phones (Android vibration, iPhone Safari 18+), can be
+  switched off.
+- Phones: the menu button opens a small pop-up menu (views, calendars,
+  vacation, search, settings).
+
+### Changed
+- No zooming any more (pinch and double tap, iOS too); controls react at once
+  and do not keep a hover look after a tap.
+- Page turns slide instead of the paper page flip.
+- The app always starts today, in the start view (now month by default).
+- More compact month grid on phones, the current week as a band.
+
+### Fixed
+- Admin and settings tabs on phones no longer stretch into giant pills.
+- Wide sheets (settings, editor) use their width on large screens again.
+- Toasts no longer pile up and sit above the tab bar on phones.
+- The title in the top bar no longer disappears on tablets.
+
 ## [1.0.4] - 2026-12-13
 
 ### Changed

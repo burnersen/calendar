@@ -148,6 +148,17 @@ kannst es installieren: Die App lädt das ZIP, prüft es gegen
 nur Programmordner. `config/` und `data/` werden nie angefasst. Alternativ ein
 neues Release-ZIP per FTP über die alten Programmdateien laden.
 
+**Automatische Updates** (standardmäßig an): Wann immer die App aufgerufen
+wird, höchstens alle fünf Minuten, schaut der Server nach der Antwort nach
+einem neueren Release und installiert es genauso. Geht dabei etwas schief,
+kommt die Sicherung sofort zurück; stirbt die neue Version mit einem
+schweren Fehler, bevor sie je geantwortet hat, spielt `public/index.php` die
+Sicherung von selbst zurück. Offene Apps holen sich die neue Version von
+selbst, sobald kein Fenster offen ist. Abschalten unter Verwaltung,
+Einstellungen, oder mit `'updates' => ['auto' => false]` in
+`config/config.php` (`auto_interval` legt die Sekunden zwischen zwei
+Nachfragen fest).
+
 Datenbankänderungen laufen beim nächsten Aufruf von selbst.
 
 ## Cron (optional)

@@ -46,6 +46,9 @@ you wish.
 - **Updates and installer.** Release files are checked against SHA-256
   checksums before they are unpacked. The checksums come from the same GitHub
   release: they catch broken downloads, not a taken over GitHub account.
+  With automatic updates (on by default) such a release would also install
+  itself within minutes, so protect the GitHub account with two-factor
+  authentication, or turn automatic updates off.
 - **Logs** contain no passwords, tokens or event contents.
 - **Repository.** This repository holds no keys, passwords or client secrets.
   `config/config.php` and `data/` are created during installation and never

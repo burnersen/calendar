@@ -143,6 +143,15 @@ files into `data/backups/` and replaces only program folders. `config/` and
 `data/` are never touched. You can also upload a new release ZIP by FTP over
 the old program files.
 
+**Automatic updates** (on by default): whenever the app is opened, at most
+every five minutes, the server looks for a newer release after it has
+answered and installs it the same way. If anything fails, the backup goes
+back at once; if the new version dies with a fatal error before it ever
+answered, `public/index.php` puts the backup back by itself. Open apps pick up
+the new version on their own as soon as no window is open. Switch it off
+under Administration, Settings, or with `'updates' => ['auto' => false]` in
+`config/config.php` (`auto_interval` sets the seconds between two looks).
+
 Database changes run by themselves on the next request.
 
 ## Cron (optional)
