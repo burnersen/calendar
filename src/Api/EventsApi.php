@@ -16,7 +16,7 @@ use Calendar\Core\Response;
 final class EventsApi extends Handler
 {
     /** Longest range one request may load; the browser splits longer ones. */
-    private const MAX_DAYS = 100;
+    private const MAX_DAYS = 1600;
 
     public function calendars(Request $req): Response
     {

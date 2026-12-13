@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.12] - 2026-12-13
+
+### Changed
+- The browser loads two years back and ahead in one request right after the
+  start, and a year at a time beyond that, instead of one request per month.
+  Scrolling the list or the month view no longer waits for data.
+
 ## [1.1.11] - 2026-12-13
 
 ### Changed

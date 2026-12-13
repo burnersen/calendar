@@ -84,6 +84,8 @@ async function start() {
   window.addEventListener('hashchange', openPageFromHash);
   registerServiceWorker();
   startPolling();
+  // Two years back and ahead in one go, so scrolling around needs no waiting.
+  setTimeout(() => events.prefetch(todayKey()).catch(() => null), 1200);
   if (state.online) queue.flush();
   birthdayNotice();
 }

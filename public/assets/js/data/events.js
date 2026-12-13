@@ -94,15 +94,56 @@ export async function range(from, to) {
       if (cached && !months.has(mk)) months.set(mk, { events: cached, at: 0, stale: true, sig: JSON.stringify(cached) });
     }));
     const stillMissing = mks.filter((mk) => !months.has(mk));
-    await Promise.all(stillMissing.map((mk) => fetchMonth(mk).catch((e) => { emit('events:failed', e); })));
+    if (stillMissing.length) {
+      // A year around what is missing in one request: scrolling on needs no more.
+      const first = stillMissing[0] + '-01';
+      const last = stillMissing[stillMissing.length - 1] + '-01';
+      try {
+        await fetchSpan(addMonths(first, -6), addMonths(last, 7));
+      } catch (e) {
+        if (!e.offline) emit('events:failed', e);
+        await Promise.all(stillMissing.filter((mk) => !months.has(mk)).map((mk) => fetchMonth(mk).catch((e2) => { emit('events:failed', e2); })));
+      }
+    }
   }
   const stale = mks.filter((mk) => months.has(mk) && Date.now() - months.get(mk).at > FRESH_MS && !inflight.has(mk));
   if (stale.length) {
-    Promise.all(stale.map((mk) => fetchMonth(mk).catch(() => null))).then((rs) => {
-      if (rs.some((r) => r && !r.offline && r.changed)) emit('events:changed');
-    });
+    // One request for all of them; fetchSpan tells the views when something changed.
+    fetchSpan(stale[0] + '-01', addMonths(stale[stale.length - 1] + '-01', 1)).catch(() => null);
   }
   return collect(mks, from, to);
+}
+
+/**
+ * Loads a wide span (default two years back and ahead) in one request and
+ * keeps it per month, so scrolling there needs no more requests. The
+ * server holds the whole calendar anyway; this saves the round trips.
+ */
+export function prefetch(around, back = 24, ahead = 24) {
+  return fetchSpan(addMonths(startOfMonth(around), -back), addMonths(startOfMonth(around), ahead + 1));
+}
+
+/** One request for [from, to) (whole months), stored month by month. */
+async function fetchSpan(from, to) {
+  const r = await api.get('events', { from, to });
+  const by = new Map(monthsOf(from, to).map((mk) => [mk, []]));
+  for (const ev of r.events) {
+    const d = eventDays(ev);
+    const first = d.first < from ? from : d.first;
+    for (let m = startOfMonth(first); m <= d.last && m < to; m = addMonths(m, 1)) by.get(monthKey(m))?.push(ev);
+  }
+  const now = Date.now();
+  let changed = false;
+  for (const [mk, evs] of by) {
+    if (inflight.has(mk)) continue;
+    const sig = JSON.stringify(evs);
+    if (months.has(mk) && months.get(mk).sig !== sig) changed = true;
+    months.set(mk, { events: evs, at: now, sig, changed: false });
+    store.put('ev:' + mk, evs);
+  }
+  setOnline(true);
+  noteErrors(r.errors || []);
+  if (changed) emit('events:changed');
 }
 
 /**
