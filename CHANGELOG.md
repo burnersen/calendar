@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- A version that was rolled back after a fatal error is not installed again
+  by itself (the button in Administration still can).
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

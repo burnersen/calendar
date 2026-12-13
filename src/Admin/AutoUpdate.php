@@ -64,7 +64,7 @@ final class AutoUpdate
             ignore_user_abort(true);
             $updater = $this->updater();
             $info = $updater->check();
-            if (!$info['newer']) {
+            if (!$info['newer'] || $this->failedBefore($info['latest'])) {
                 return;
             }
             Log::info('auto update', ['from' => $info['current'], 'to' => $info['latest']]);
@@ -82,6 +82,14 @@ final class AutoUpdate
             flock($lock, LOCK_UN);
             fclose($lock);
         }
+    }
+
+    /** A version that already died after installing and was rolled back is not tried again by itself. */
+    private function failedBefore(string $version): bool
+    {
+        $f = $this->app->config->dataDir() . '/update-rolled-back.json';
+        $info = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+        return is_array($info) && ($info['to'] ?? null) === $version;
     }
 
     private function updater(): Updater
