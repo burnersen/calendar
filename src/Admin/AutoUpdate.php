@@ -58,9 +58,6 @@ final class AutoUpdate
             return; // another request is on it
         }
         try {
-            if (!$this->due()) {
-                return;
-            }
             $settings = $this->app->settings();
             $settings->set('update_last_check', (string) time());
             @set_time_limit(300);
