@@ -14,15 +14,28 @@ export function swipeRow(item, ev) {
   const bg = h('span.swipe-del', { 'aria-hidden': 'true' }, icon('trash'), h('span', t('event.swipe_delete')));
   const row = h('div.swipe-row', bg, item);
   let g = null;
-  const set = (x) => {
+  // Drawn once per frame; the red layer stays solid and is only uncovered.
+  let pendingX = null;
+  const paintX = () => {
+    const x = pendingX;
+    pendingX = null;
     item.style.setProperty('transform', x ? `translate3d(${x}px, 0, 0)` : '');
-    row.style.setProperty('--reveal', String(Math.min(1, -x / limit())));
     row.classList.toggle('is-swiping', x !== 0);
+  };
+  const set = (x) => {
+    if (pendingX === null) requestAnimationFrame(paintX);
+    pendingX = x;
   };
   const limit = () => Math.min(140, row.clientWidth * 0.4);
   const back = (from) => {
-    if (!reducedMotion() && from) item.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 320, easing: 'cubic-bezier(.3, 1.25, .5, 1)' });
-    set(0);
+    pendingX = null;
+    item.style.setProperty('transform', '');
+    if (!reducedMotion() && from) {
+      item.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 320, easing: 'cubic-bezier(.3, 1.2, .5, 1)' })
+        .finished.catch(() => null).then(() => row.classList.remove('is-swiping'));
+    } else {
+      row.classList.remove('is-swiping');
+    }
     row.classList.remove('is-armed');
   };
   row.addEventListener('touchstart', (e) => {
@@ -56,8 +69,18 @@ export function swipeRow(item, ev) {
     setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 60);
     if (!armed) { back(dx); return; }
     haptic('medium');
+    // Out to the side, then ask; gone: the row folds away smoothly.
+    const w = row.clientWidth;
+    pendingX = null;
+    item.style.setProperty('transform', `translate3d(${-w}px, 0, 0)`);
+    if (!reducedMotion()) await item.animate([{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: `translate3d(${-w}px, 0, 0)` }], { duration: 220, easing: 'cubic-bezier(.3, .7, .4, 1)' }).finished.catch(() => null);
     const ok = await actions.remove(ev).catch(() => false);
-    if (!ok) back(dx);
+    if (!ok) { back(-w); return; }
+    if (!reducedMotion() && row.isConnected) {
+      const hgt = row.offsetHeight;
+      await row.animate([{ height: hgt + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4, 0, .2, 1)' }).finished.catch(() => null);
+    }
+    row.style.setProperty('display', 'none');
   };
   row.addEventListener('touchend', end);
   row.addEventListener('touchcancel', () => { if (g?.axis === 'x') back(g.dx); g = null; });

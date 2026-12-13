@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.17] - 2026-12-13
+
+### Changed
+- Swipe to delete is smoother: the row moves once per frame over a solid red
+  layer, slides out before the question and folds away when deleted.
+
 ## [1.1.16] - 2026-12-13
 
 ### Fixed
