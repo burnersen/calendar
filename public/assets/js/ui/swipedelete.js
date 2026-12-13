@@ -29,9 +29,10 @@ export function swipeRow(item, ev) {
   const limit = () => Math.min(140, row.clientWidth * 0.4);
   const back = (from) => {
     pendingX = null;
-    item.style.setProperty('transform', '');
+    for (const a of item.getAnimations()) a.cancel();
+    item.style.setProperty('transform', 'translate3d(0, 0, 0)');
     if (!reducedMotion() && from) {
-      item.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 320, easing: 'cubic-bezier(.3, 1.2, .5, 1)' })
+      item.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 420, easing: 'cubic-bezier(.25, 1.5, .45, 1)' })
         .finished.catch(() => null).then(() => row.classList.remove('is-swiping'));
     } else {
       row.classList.remove('is-swiping');
@@ -82,7 +83,11 @@ export function swipeRow(item, ev) {
     }
     row.style.setProperty('display', 'none');
   };
-  row.addEventListener('touchend', end);
-  row.addEventListener('touchcancel', () => { if (g?.axis === 'x') back(g.dx); g = null; });
+  // Listened on the window too: iPhones sometimes lose the end of a touch on the row.
+  const cancel = () => { if (g?.axis === 'x') back(g.dx); g = null; };
+  row.addEventListener('touchstart', () => {
+    window.addEventListener('touchend', end, { once: true });
+    window.addEventListener('touchcancel', cancel, { once: true });
+  }, { passive: true });
   return row;
 }

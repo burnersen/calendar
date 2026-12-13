@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.18] - 2026-12-13
+
+### Fixed
+- Swipe to delete: the row always springs back fully (with a visible bounce)
+  when the delete is cancelled or the swipe is too short, also when the
+  phone loses the end of the touch.
+
 ## [1.1.17] - 2026-12-13
 
 ### Changed
