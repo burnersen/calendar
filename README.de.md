@@ -205,7 +205,8 @@ tools/build-release.sh 1.2.3                       # Release-Dateien nach dist/
 Aufbau: `src/` (PHP, Namespace `Calendar\`), `public/` (Web-Ordner,
 ES-Module in `public/assets/js` ohne Build-Schritt), `tests/`, `tools/`,
 `installer/`. Releases baut GitHub Actions, sobald ein Tag `vX.Y.Z` gepusht
-wird. Dependabot-Updates werden von selbst übernommen, wenn die Prüfungen grün
+wird, oder über Actions, Release, Run workflow (Version, Probelauf an oder
+aus), das legt das Tag auf `main` selbst an. Dependabot-Updates werden von selbst übernommen, wenn die Prüfungen grün
 sind, und führen zu einem Patch-Release, wenn sie eine mitgelieferte
 Abhängigkeit ändern.
 

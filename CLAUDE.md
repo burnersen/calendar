@@ -16,6 +16,7 @@ Applies to every AI that works with this repo (`AGENTS.md` points here).
 - Logs never contain passwords, tokens or event contents.
 - Before a commit: `vendor/bin/phpunit`, `vendor/bin/phpstan analyse
   --memory-limit=1G` (level 6, no baseline), `node --check` on changed JS.
-- Release: add a `## [X.Y.Z] - date` section to `CHANGELOG.md`, push tag
-  `vX.Y.Z`; `.github/workflows/release.yml` builds with
+- Release: add a `## [X.Y.Z] - date` section to `CHANGELOG.md`, then push
+  tag `vX.Y.Z` or run the Release workflow on `main` with the version (it
+  creates the tag; dry run first); `.github/workflows/release.yml` builds with
   `tools/build-release.sh` and publishes ZIP, installer and checksums.
