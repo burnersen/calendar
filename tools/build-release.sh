@@ -32,7 +32,8 @@ git -C "$ROOT" archive --format=tar HEAD | tar -x -C "$APP"
 
 # 2. Development files stay out of the release.
 rm -rf "$APP/tests" "$APP/tools" "$APP/installer" "$APP/.github" \
-       "$APP/phpstan.neon" "$APP/phpunit.xml" "$APP/.gitignore" "$APP/CLAUDE.md" "$APP/AGENTS.md"
+       "$APP/phpstan.neon" "$APP/phpunit.xml" "$APP/.gitignore" "$APP/CLAUDE.md" "$APP/AGENTS.md" \
+       "$APP/.gitattributes" "$APP/.editorconfig"
 
 # 3. Dependencies without dev tools. A local vendor/ is reused when present
 #    (composer then only removes the dev packages, no download needed).

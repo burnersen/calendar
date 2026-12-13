@@ -1,0 +1,23 @@
+# Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
+# Weekly check of the locked dependencies against known vulnerabilities.
+# A failure shows up in the Actions tab and as a notification to the owner.
+name: Weekly audit
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer audit --locked --no-interaction
