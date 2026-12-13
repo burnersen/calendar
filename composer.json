@@ -1,0 +1,41 @@
+{
+    "name": "burnersen/calendar",
+    "description": "Self hosted calendar PWA in the style of a fine paper planner. Reads and writes events directly at iCloud, Google and any CalDAV server.",
+    "type": "project",
+    "license": "AGPL-3.0-only",
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-sodium": "*",
+        "sabre/vobject": "^4.5 || ^5.0",
+        "bacon/bacon-qr-code": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Calendar\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Calendar\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "platform-check": false
+    },
+    "scripts": {
+        "test": "phpunit",
+        "stan": "phpstan analyse --memory-limit=1G",
+        "lint": "find src public installer tools tests -name '*.php' -print0 | xargs -0 -n1 php -l"
+    }
+}

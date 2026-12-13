@@ -1,0 +1,75 @@
+# Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
+# Builds and publishes a release when a version tag (v1.2.3) is pushed,
+# or when another workflow calls it (patch releases after dependency updates).
+# Assets: calendar-vX.Y.Z.zip, calendar-installer.php, SHA256SUMS.txt.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to release, like v1.2.3
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, like v1.2.3
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: sodium, intl, zip, pdo_sqlite
+          coverage: none
+      - name: Tests before publishing
+        run: |
+          composer install --no-interaction --no-progress
+          vendor/bin/phpunit --no-progress
+          rm -rf vendor
+      - name: Build
+        run: tools/build-release.sh "${TAG#v}"
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${TAG#v}"
+          awk -v v="$v" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "Maintenance release: updated dependencies. See the commits since the previous version." > notes.md
+          fi
+          {
+            echo
+            echo "### Install or update"
+            echo
+            echo "- New installation on shared hosting: upload \`calendar-installer.php\` into your web root and open it in the browser (see README)."
+            echo "- Existing installation: Administration, System, Update (checks \`SHA256SUMS.txt\` itself)."
+          } >> notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --title "Calendar $TAG" --notes-file notes.md --verify-tag
+          fi

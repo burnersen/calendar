@@ -1,0 +1,13 @@
+<?php
+
+// Type information for sabre/vobject, which has none in its own docblocks.
+
+namespace Sabre\VObject;
+
+/**
+ * @implements \IteratorAggregate<int, mixed>
+ * @implements \ArrayAccess<int|string, mixed>
+ */
+abstract class Node implements \IteratorAggregate, \ArrayAccess, \Countable, \JsonSerializable
+{
+}

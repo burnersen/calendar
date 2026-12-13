@@ -1,0 +1,11 @@
+# Calendar: second line of defence. The document root must point to public/.
+# If it points here by mistake, nothing but public/ can be reached.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^public/ - [L]
+    RewriteRule ^ - [F]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

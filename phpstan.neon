@@ -1,0 +1,15 @@
+parameters:
+    level: 6
+    paths:
+        - src
+        - bin
+        - public/index.php
+        - public/app-root.php
+        - public/install.php
+    excludePaths:
+        - src/Views/*
+    stubFiles:
+        - tools/phpstan/sabre.stub
+    # vobject components expose their properties as magic properties ($vevent->DTSTART).
+    universalObjectCratesClasses:
+        - Sabre\VObject\Component
