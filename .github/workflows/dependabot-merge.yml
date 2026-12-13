@@ -46,9 +46,11 @@ jobs:
           TITLE: ${{ steps.pr.outputs.title }}
           NUM: ${{ steps.pr.outputs.number }}
         run: |
-          # "Bump vendor/pkg from 1.2.3 to 1.3.0" (groups say "the x group ...": checked by CI only)
-          if [[ "$TITLE" =~ from\ v?([0-9]+)\.[0-9.]+\ to\ v?([0-9]+)\. ]] && [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
-            echo "major update, left for a human: $TITLE"
+          # "Bump vendor/pkg from 1.2.3 to 1.3.0" or "ci: bump actions/x from 5 to 7".
+          # Only a title that clearly names both versions with the same major
+          # is merged; anything else (groups, odd titles) is left for a human.
+          if ! [[ "$TITLE" =~ from\ v?([0-9]+)[^\ ]*\ to\ v?([0-9]+) ]] || [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
+            echo "major or unclear update, left for a human: $TITLE"
             exit 0
           fi
           gh pr merge "$NUM" --repo "$REPO" --squash --delete-branch
