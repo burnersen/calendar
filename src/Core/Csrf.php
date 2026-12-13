@@ -13,7 +13,9 @@ namespace Calendar\Core;
 /**
  * One random token per session. Forms send it as a hidden field, the
  * JavaScript client as the X-CSRF-Token header. Every request that changes
- * something must carry it; SameSite=Strict cookies are the second line.
+ * something must carry it; SameSite=Lax cookies are the second line (Lax,
+ * not Strict: a link or the OAuth redirect from another site must keep the
+ * session, otherwise the browser drops the cookies and the user is signed out).
  */
 final class Csrf
 {

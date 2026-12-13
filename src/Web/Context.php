@@ -100,7 +100,7 @@ final class Context
             'path' => '/',
             'secure' => $https,
             'httponly' => true,
-            'samesite' => 'Strict',
+            'samesite' => 'Lax',
         ]);
     }
 
@@ -109,7 +109,7 @@ final class Context
         if (PHP_SAPI === 'cli' || headers_sent()) {
             return;
         }
-        setcookie(RememberMe::COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+        setcookie(RememberMe::COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
     }
 
     public function signedIn(): bool

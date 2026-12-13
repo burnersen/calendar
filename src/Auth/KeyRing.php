@@ -19,7 +19,7 @@ use Calendar\Crypto\KeyManager;
  *   - at sign in a random session key is made,
  *   - the DEK is encrypted with it and stored in the server session,
  *   - the session key itself goes only into an HttpOnly, Secure,
- *     SameSite=Strict cookie.
+ *     SameSite=Lax cookie.
  * The session file alone is useless, the cookie alone is useless.
  */
 final class KeyRing
@@ -40,7 +40,7 @@ final class KeyRing
                 'path' => '/',
                 'secure' => $https,
                 'httponly' => true,
-                'samesite' => 'Strict',
+                'samesite' => 'Lax',
             ]);
         }
     }
@@ -70,7 +70,7 @@ final class KeyRing
         Session::forget('_dek_uid');
         self::$cookieKey = null;
         if (PHP_SAPI !== 'cli' && !headers_sent()) {
-            setcookie(self::COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+            setcookie(self::COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
         }
     }
 }

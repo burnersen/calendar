@@ -47,7 +47,7 @@ final class Session
             'path' => '/',
             'secure' => $https,
             'httponly' => true,
-            'samesite' => 'Strict',
+            'samesite' => 'Lax',
         ]);
         session_start();
         self::$started = true;
@@ -100,7 +100,7 @@ final class Session
                 'path' => $p['path'],
                 'secure' => $p['secure'],
                 'httponly' => true,
-                'samesite' => 'Strict',
+                'samesite' => 'Lax',
             ]);
             session_destroy();
         }

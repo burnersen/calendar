@@ -21,12 +21,18 @@ use Calendar\Core\Db;
  *   - per user name (user, only as a keyed hash, never the name itself).
  * Each failure costs a short, growing pause; after the configured number of
  * failures the key is blocked for a while (15 min, 1 h, 24 h by default).
+ * Exception: for sign in, the user name is only slowed down, never blocked.
+ * Otherwise anybody could lock any user (the admin too) out for a day by
+ * typing wrong passwords; the address and the address block still are.
  * The address block counts four times more failures before it blocks, so a
  * shared office line does not lock out everybody at once.
  */
 final class Throttle
 {
     public const ACTIONS = ['login', 'register', 'recovery', 'totp'];
+
+    /** Actions whose user name key only slows down and never blocks. */
+    private const USER_NOT_BLOCKED = ['login'];
 
     /** @var \Closure(): int */
     private \Closure $clock;
@@ -80,6 +86,9 @@ final class Throttle
         $now = ($this->clock)();
         $max = 0;
         foreach ($keys as $scope => $k) {
+            if ($scope === 'user' && in_array($action, self::USER_NOT_BLOCKED, true)) {
+                continue;
+            }
             $until = (int) $this->db->value('SELECT blocked_until FROM throttle WHERE scope = ? AND k = ?', [$action . ':' . $scope, $k]);
             $max = max($max, $until - $now);
         }
@@ -104,7 +113,7 @@ final class Throttle
             }
             $factor = $scope === 'net' ? 4 : 1;
             $blockedUntil = 0;
-            foreach ($this->steps as $step) {
+            foreach ($scope === 'user' && in_array($action, self::USER_NOT_BLOCKED, true) ? [] : $this->steps as $step) {
                 if ($fails >= $step['fails'] * $factor) {
                     $blockedUntil = $now + $step['minutes'] * 60;
                 }

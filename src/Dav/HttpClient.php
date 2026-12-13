@@ -112,17 +112,31 @@ final class HttpClient
      * Same site: identical host or the same last two labels (dav.example.org
      * and example.org). Apple and Google hand out numbered hosts below their
      * own domains (p42-caldav.icloud.com), which this keeps working.
+     * Country domains with a second level for everybody (example.co.uk,
+     * example.com.au) need three labels, so a.co.uk and b.co.uk differ.
+     * IP addresses only match themselves.
      */
     public static function sameSite(string $a, string $b): bool
     {
+        $a = rtrim($a, '.');
+        $b = rtrim($b, '.');
         if ($a === $b) {
             return true;
         }
+        if (filter_var(trim($a, '[]'), FILTER_VALIDATE_IP) || filter_var(trim($b, '[]'), FILTER_VALIDATE_IP)) {
+            return false;
+        }
         $base = static function (string $h): string {
             $parts = explode('.', $h);
-            return implode('.', array_slice($parts, -2));
+            $n = count($parts);
+            $take = 2;
+            if ($n >= 3 && strlen($parts[$n - 1]) === 2 && in_array($parts[$n - 2], ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gv', 'priv'], true)) {
+                $take = 3;
+            }
+            return $n > $take - 1 ? implode('.', array_slice($parts, -$take)) : '';
         };
-        return $base($a) === $base($b) && substr_count($base($a), '.') === 1;
+        $ba = $base($a);
+        return $ba !== '' && substr_count($ba, '.') >= 1 && $ba === $base($b);
     }
 
     public static function absolute(string $base, string $loc): string

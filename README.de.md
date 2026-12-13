@@ -30,11 +30,19 @@ diesen Kalendern fehlt:
   XChaCha20-Poly1305). Der Wiederherstellungscode ist der zweite Weg zu diesem
   Schlüssel. **Der Administrator kann keine Kalenderdaten, Konten oder
   Einstellungen anderer Nutzer lesen**, und wer die Datenbank kopiert, auch nicht.
+  Grenze: Wer den Server selbst kontrolliert und den Programmcode ändert, könnte
+  beim nächsten Anmelden das Passwort mitlesen. Das gilt für jede Web-App, die
+  du nicht selbst betreibst. Betreibe sie also selbst oder bei jemandem, dem du
+  vertraust.
+- Die Offline-Kopie im Browser ist verschlüsselt, der Schlüssel liegt aber im
+  selben Browserprofil. Sie schützt gegen fremde Skripte, nicht gegen jemanden,
+  der dein entsperrtes Gerät in der Hand hat. Beim Abmelden wird sie gelöscht.
 - Passwort vergessen und kein Wiederherstellungscode heißt: Das Konto muss neu
   eingerichtet werden. Die Kalender selbst liegen weiter sicher beim Anbieter.
 - Strenge Content Security Policy (keine Inline-Skripte), CSRF-Schutz, gehärtete
-  Sitzungen, optionale Zwei-Faktor-Anmeldung (TOTP), wachsende Wartezeiten und
-  Sperren nach Fehlversuchen, Schutz vor Anfragen ins eigene Netz (SSRF) bei
+  Sitzungen, optionale Zwei-Faktor-Anmeldung (TOTP), wachsende Wartezeiten pro
+  Konto und Sperren pro Adresse nach Fehlversuchen (ein Fremder kann dein Konto
+  so nicht aussperren), Schutz vor Anfragen ins eigene Netz (SSRF) bei
   eigenen Serveradressen.
 - Logs enthalten keine Passwörter und keine Termininhalte.
 

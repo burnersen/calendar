@@ -5,6 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-13
+
+### Fixed
+- Following a link from another site, or coming back from Google after
+  connecting an account, no longer signs you out: session cookies are now
+  `SameSite=Lax` instead of `Strict`. Connecting Google works again.
+- "This and following" on a recurring event keeps occurrences deleted before
+  as deleted, moves them along when the new part starts at another day or
+  time, counts them right for series with a fixed number of occurrences, and
+  starts the new part at the chosen occurrence when only the title changed.
+- Occurrences of a series are no longer all shown as "changed": only real
+  single changes are.
+- Credentials are no longer sent on a redirect to another domain under the same
+  country second level (a.co.uk to b.co.uk) or to another IP address.
+
+### Changed
+- Wrong passwords only slow down further tries for that user name and never
+  block it; blocks apply to the address and address block. Nobody can lock
+  another user out anymore. Second factor tries are still blocked per user.
+- README and SECURITY.md state the limits of the encryption honestly.
+
 ## [1.0.0] - 2026-12-13
 
 First release.

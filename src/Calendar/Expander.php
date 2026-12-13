@@ -62,6 +62,14 @@ final class Expander
                 }
                 continue;
             }
+            // The iterator gives every instance a RECURRENCE-ID, so "changed
+            // occurrence" is decided by the overrides really in the object.
+            $overrides = [];
+            foreach ($events as $ev) {
+                if (isset($ev->{'RECURRENCE-ID'})) {
+                    $overrides[Dates::start($ev, 'RECURRENCE-ID')->getDateTime($userTz)->getTimestamp()] = true;
+                }
+            }
             try {
                 $it = new EventIterator($cal, (string) $uid, $userTz);
             } catch (NoInstancesException) {
@@ -79,6 +87,7 @@ final class Expander
                     $inst = $it->getEventObject();
                     $orig = Dates::prop($inst, 'RECURRENCE-ID')?->getDateTime($userTz) ?? $it->getDtStart();
                     $item = EventMapper::toArray($inst, $master, $userTz, $orig);
+                    $item['isException'] = isset($overrides[$orig->getTimestamp()]);
                     if ($item['endTs'] > $from->getTimestamp() || $item['startTs'] >= $from->getTimestamp()) {
                         $out[] = $item;
                     }

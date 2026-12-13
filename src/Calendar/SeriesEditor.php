@@ -191,6 +191,7 @@ final class SeriesEditor
         }
         $origStart = $this->occurrenceDate($occurrence, $master);
         $remainingCount = $this->remainingCount($cal, $master, $origStart);
+        $laterExdates = $this->exdatesFrom($master, $origStart);
 
         // New series: copy of the master from this occurrence on, with a new UID.
         $newCal = new VCalendar();
@@ -199,6 +200,7 @@ final class SeriesEditor
         $new->UID = $newUid;
         unset($new->{'RECURRENCE-ID'}, $new->EXDATE, $new->RDATE);
         $newCal->add($new);
+        $this->startAt($new, $origStart, $allDay);
         if ($remainingCount !== null && isset($new->RRULE)) {
             $parts = $new->RRULE->getParts();
             $parts['COUNT'] = max(1, $remainingCount);
@@ -218,9 +220,84 @@ final class SeriesEditor
         $this->endSeriesBefore($cal, $master, $occurrence, $allDay);
         EventMapper::apply($new, $data, $this->userTz, self::tzOfEvent($new, $data, $this->userTz), true);
         $new->SEQUENCE = 0;
+        // Occurrences deleted earlier stay deleted in the new series, moved
+        // along when the new series starts on another day or at another time.
+        if (isset($new->RRULE)) {
+            $this->carryExdates($newCal, $new, $laterExdates, $origStart, $allDay);
+        }
         $this->addTimezone($cal, $master);
         $this->addTimezone($newCal, $new);
         return ['update' => $cal->serialize(), 'create' => $newCal->serialize()];
+    }
+
+    /**
+     * The EXDATEs of the master at or after $from, in the user's time zone.
+     *
+     * @return list<\DateTimeImmutable>
+     */
+    private function exdatesFrom(VEvent $master, \DateTimeImmutable $from): array
+    {
+        $out = [];
+        foreach ($master->select('EXDATE') as $prop) {
+            /** @var DateTimeProp $prop */
+            foreach ($prop->getDateTimes($this->userTz) as $d) {
+                $d = \DateTimeImmutable::createFromInterface($d)->setTimezone($this->userTz);
+                if ($d >= $from) {
+                    $out[] = $d;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Moves DTSTART (and DTEND, keeping the length) of a copied master to the given occurrence. */
+    private function startAt(VEvent $ev, \DateTimeImmutable $start, bool $allDay): void
+    {
+        $oldStart = \DateTimeImmutable::createFromInterface(Dates::start($ev)->getDateTime($this->userTz));
+        $length = null;
+        if (isset($ev->DTEND)) {
+            /** @var DateTimeProp $end */
+            $end = $ev->DTEND;
+            $length = \DateTimeImmutable::createFromInterface($end->getDateTime($this->userTz))->getTimestamp() - $oldStart->getTimestamp();
+        }
+        $like = Dates::start($ev);
+        $cal = $ev->parent;
+        if (!$cal instanceof VCalendar) {
+            return;
+        }
+        $newStart = $this->dateLike($cal, $like, $start, 'DTSTART');
+        unset($ev->DTSTART);
+        $ev->add($newStart);
+        if ($length !== null) {
+            $endAt = $allDay ? $start->modify('+' . max(1, (int) round($length / 86400)) . ' days') : $start->modify('+' . $length . ' seconds');
+            $newEnd = $this->dateLike($cal, $like, $endAt, 'DTEND');
+            unset($ev->DTEND);
+            $ev->add($newEnd);
+        }
+    }
+
+    /**
+     * Adds the given EXDATEs to a new series. When the new series starts at
+     * another day or time than the occurrence it was split at, each EXDATE
+     * moves by the same number of days and takes the new time of day.
+     *
+     * @param list<\DateTimeImmutable> $exdates
+     */
+    private function carryExdates(VCalendar $cal, VEvent $new, array $exdates, \DateTimeImmutable $origStart, bool $allDay): void
+    {
+        if ($exdates === []) {
+            return;
+        }
+        $start = Dates::start($new);
+        $newStart = \DateTimeImmutable::createFromInterface($start->getDateTime($this->userTz))->setTimezone($this->userTz);
+        $days = (int) $origStart->setTime(0, 0)->diff($newStart->setTime(0, 0))->format('%r%a');
+        foreach ($exdates as $d) {
+            $moved = $d->modify(($days >= 0 ? '+' : '') . $days . ' days');
+            $moved = Dates::isDateOnly($start)
+                ? $moved->setTime(0, 0)
+                : $moved->setTime((int) $newStart->format('H'), (int) $newStart->format('i'), (int) $newStart->format('s'));
+            $new->add($this->dateLike($cal, $start, $moved, 'EXDATE'));
+        }
     }
 
     /** Lets the series end right before the given occurrence (UNTIL), removing later overrides and EXDATEs. */
@@ -279,6 +356,15 @@ final class SeriesEditor
             }
         } catch (\Throwable) {
             return null;
+        }
+        // COUNT also counts occurrences removed by EXDATE, the iterator skips them.
+        foreach ($master->select('EXDATE') as $prop) {
+            /** @var DateTimeProp $prop */
+            foreach ($prop->getDateTimes($this->userTz) as $d) {
+                if ($d < $from) {
+                    $before++;
+                }
+            }
         }
         return max(1, (int) $parts['COUNT'] - $before);
     }

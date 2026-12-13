@@ -28,11 +28,18 @@ your phone keeps working, and the app adds what those calendars lack:
   password plus a server secret, XChaCha20-Poly1305). A recovery code is the
   second way to that key. **The administrator cannot read any user's calendar
   data, accounts or settings**, and neither can someone who copies the database.
+  Limit: whoever controls the server itself and changes the program code could
+  read a password at the next sign in. That is true for every web app you do
+  not run yourself, so run it yourself or with someone you trust.
+- The offline copy in the browser is encrypted, but its key lives in the same
+  browser profile. It protects against foreign scripts, not against someone
+  holding your unlocked device. Signing out deletes it.
 - Forgotten password without the recovery code means: the account has to be set
   up again. The calendars themselves stay safe at the provider.
 - Strict Content Security Policy (no inline scripts), CSRF protection, session
-  hardening, optional two factor sign in (TOTP), growing delays and blocks
-  after failed sign ins, protection against requests into your own network
+  hardening, optional two factor sign in (TOTP), growing delays per account and
+  blocks per address after failed sign ins (a stranger cannot lock your
+  account this way), protection against requests into your own network
   (SSRF) for custom server addresses.
 - Logs contain no passwords and no event contents.
 

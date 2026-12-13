@@ -75,4 +75,22 @@ final class ThrottleTest extends TestCase
     {
         self::assertSame([0, 250, 500, 1000, 2000, 2000], array_map([Throttle::class, 'pauseMs'], [0, 1, 2, 3, 4, 9]));
     }
+
+    public function testUserNameIsNotBlockedForSignIn(): void
+    {
+        $t = $this->throttle();
+        // 30 failures for "anna" from 30 different networks.
+        for ($i = 1; $i <= 30; $i++) {
+            $t->fail('login', Throttle::keys('203.0.' . $i . '.1', 'anna', str_repeat('k', 32)));
+        }
+        // Anna herself, from her own address, can still sign in.
+        self::assertSame(0, $t->wait('login', Throttle::keys('192.0.2.10', 'anna', str_repeat('k', 32))));
+        // The pause still grows with every failure for that name.
+        self::assertSame(2000, $t->fail('login', Throttle::keys('192.0.2.10', 'anna', str_repeat('k', 32))));
+        // For a second factor the name is still blocked.
+        for ($i = 1; $i <= 5; $i++) {
+            $t->fail('totp', Throttle::keys('203.0.' . $i . '.1', 'anna', str_repeat('k', 32)));
+        }
+        self::assertGreaterThan(0, $t->wait('totp', Throttle::keys('192.0.2.10', 'anna', str_repeat('k', 32))));
+    }
 }

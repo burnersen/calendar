@@ -116,4 +116,15 @@ final class HttpClientTest extends TestCase
         $this->expectException(DavException::class);
         $this->client($t)->request('GET', 'https://dav.example.org/');
     }
+
+    public function testSameSiteForCredentials(): void
+    {
+        self::assertTrue(HttpClient::sameSite('caldav.icloud.com', 'p42-caldav.icloud.com'));
+        self::assertTrue(HttpClient::sameSite('dav.example.org', 'example.org'));
+        self::assertTrue(HttpClient::sameSite('dav.example.co.uk', 'example.co.uk'));
+        self::assertFalse(HttpClient::sameSite('a.co.uk', 'b.co.uk'));
+        self::assertFalse(HttpClient::sameSite('a.example.com.au', 'b.other.com.au'));
+        self::assertFalse(HttpClient::sameSite('example.org', 'example.net'));
+        self::assertFalse(HttpClient::sameSite('10.0.0.1', '10.0.0.2'));
+    }
 }

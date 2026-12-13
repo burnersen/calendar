@@ -136,4 +136,37 @@ final class SeriesEditorTest extends TestCase
         $r = $this->editor->delete($ics, 'single', $items[1]['occurrence']);
         self::assertStringContainsString('EXDATE;VALUE=DATE:20260309', $r['update'] ?? '');
     }
+
+    public function testThisAndFollowingKeepsDeletedOccurrencesDeleted(): void
+    {
+        $ics = $this->editor->create([
+            'title' => 'Stand-up', 'start' => '2026-03-02T09:00', 'end' => '2026-03-02T09:15',
+            'allDay' => false, 'tz' => 'Europe/Berlin', 'rrule' => ['freq' => 'WEEKLY', 'count' => 6],
+        ], 'uid-1');
+        $all = $this->expand($ics);
+        $ics = $this->editor->delete($ics, 'single', $all[1]['occurrence'])['update'] ?? '';
+        $ics = $this->editor->delete($ics, 'single', $all[4]['occurrence'])['update'] ?? '';
+        // From the 16th on: one day later and one hour later.
+        $r = $this->editor->update($ics, ['title' => 'Later', 'start' => '2026-03-17T10:00', 'end' => '2026-03-17T10:30'], 'following', $all[2]['occurrence'], 'uid-2');
+        self::assertSame(['2026-03-02T09:00'], array_column($this->expand($r['update'] ?? ''), 'start'));
+        // The 30th stays deleted (moved along to the 31st), COUNT still ends with the 6th of April.
+        self::assertSame(['2026-03-17T10:00', '2026-03-24T10:00', '2026-04-07T10:00'], array_column($this->expand($r['create'] ?? ''), 'start'));
+    }
+
+    public function testThisAndFollowingWithoutNewTimesStartsAtTheOccurrence(): void
+    {
+        $ics = $this->series();
+        $third = $this->expand($ics)[2];
+        $r = $this->editor->update($ics, ['title' => 'Renamed'], 'following', $third['occurrence'], 'uid-2');
+        self::assertSame(['2026-03-16T09:00', '2026-03-23T09:00', '2026-03-30T09:00'], array_column($this->expand($r['create'] ?? ''), 'start'));
+    }
+
+    public function testPlainOccurrencesAreNotMarkedAsChanged(): void
+    {
+        $ics = $this->series();
+        $third = $this->expand($ics)[2];
+        $r = $this->editor->update($ics, ['title' => 'Special'], 'single', $third['occurrence'], 'unused');
+        $flags = array_column($this->expand($r['update'] ?? ''), 'isException');
+        self::assertSame([false, false, true, false, false], $flags);
+    }
 }
