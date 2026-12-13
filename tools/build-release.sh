@@ -39,7 +39,16 @@ rm -rf "$APP/tests" "$APP/tools" "$APP/installer" "$APP/.github" \
 if [[ -d "$ROOT/vendor" ]]; then
   cp -a "$ROOT/vendor" "$APP/vendor"
 fi
-(cd "$APP" && composer install --no-dev --optimize-autoloader --no-interaction --no-progress --quiet)
+if ! (cd "$APP" && composer install --no-dev --optimize-autoloader --no-interaction --no-progress --quiet 2>/dev/null); then
+  # A vendor/ without download sources (for example installed from git):
+  # drop the dev packages by hand and only rebuild the autoloader.
+  [[ -d "$APP/vendor" ]] || { echo "composer install failed" >&2; exit 1; }
+  php -r '
+    $lock = json_decode(file_get_contents($argv[1] . "/composer.lock"), true);
+    foreach ($lock["packages-dev"] ?? [] as $p) { echo $p["name"], "\n"; }
+  ' "$APP" | while read -r pkg; do rm -rf "$APP/vendor/$pkg"; done
+  (cd "$APP" && composer dump-autoload --no-dev --optimize --no-interaction --quiet)
+fi
 rm -rf "$APP/vendor/bin"
 
 # 4. The version lives in the Git tag only; write it into the program.
