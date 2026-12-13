@@ -213,7 +213,7 @@ export function renderPhoneMonth(ctx) {
     g.lx = e.clientX;
     g.lt = e.timeStamp;
     if (g.axis === 'x') {
-      track.style.setProperty('transform', `translate3d(${-width() + g.dx}px, 0, 0)`);
+      dragX(g.dx);
     } else if (g.dy > 0 && !folded) {
       ptr.pull(g.dy * 0.8);
     }
@@ -224,26 +224,32 @@ export function renderPhoneMonth(ctx) {
     g = null;
     if (!axis) return;
     swallowClick();
-    if (axis === 'x') {
-      const w = width();
-      const go = !cancelled && (Math.abs(dx) > w * 0.22 || (Math.abs(v) > 0.35 && Math.abs(dx) > 24));
-      if (go) {
-        const dir = dx < 0 ? 1 : -1;
-        haptic('select');
-        slide(dir, dx);
-        afterGridMove(dir);
-      } else {
-        track.animate([{ transform: `translate3d(${-w + dx}px, 0, 0)` }, { transform: `translate3d(${-w}px, 0, 0)` }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-        rest();
-      }
-      return;
-    }
+    if (axis === 'x') { releaseX(dx, v, cancelled); return; }
     if (dy < -24) setFolded(true);
     else if (folded && dy > 24) setFolded(false);
     else if (!folded && dy > 0) ptr.release(dy * 0.8, () => syncNow({ force: true }));
   };
   top.addEventListener('pointerup', (e) => endGesture(e));
   top.addEventListener('pointercancel', (e) => endGesture(e, true));
+
+  /** The grid follows a finger moving sideways (on the grid or in the list). */
+  function dragX(dx) {
+    track.style.setProperty('transform', `translate3d(${-width() + dx}px, 0, 0)`);
+  }
+  /** Finger lifted: on to the next month (far or fast enough) or back. */
+  function releaseX(dx, v, cancelled = false) {
+    const w = width();
+    const go = !cancelled && (Math.abs(dx) > w * 0.22 || (Math.abs(v) > 0.35 && Math.abs(dx) > 24 && Math.sign(v) === Math.sign(dx)));
+    if (go) {
+      const dir = dx < 0 ? 1 : -1;
+      haptic('select');
+      slide(dir, dx);
+      afterGridMove(dir);
+    } else {
+      track.animate([{ transform: `translate3d(${-w + dx}px, 0, 0)` }, { transform: `translate3d(${-w}px, 0, 0)` }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      rest();
+    }
+  }
 
   function swallowClick() {
     const stop = (c) => { c.stopPropagation(); c.preventDefault(); };
@@ -452,20 +458,36 @@ export function renderPhoneMonth(ctx) {
     });
   }, { passive: true });
 
-  // A sideways swipe in the list also turns the month.
-  let sx = null;
+  // A sideways swipe in the list moves the grid along with the finger too.
+  let lx = null;
   list.addEventListener('touchstart', (e) => {
-    sx = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp } : null;
+    lx = e.touches.length === 1 && !document.documentElement.classList.contains('is-dragging')
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0, v: 0, lastX: e.touches[0].clientX, lastT: e.timeStamp } : null;
   }, { passive: true });
-  list.addEventListener('touchend', (e) => {
-    if (!sx || document.documentElement.classList.contains('is-dragging')) return;
-    const c = e.changedTouches[0];
-    const dx = c.clientX - sx.x;
-    const dy = c.clientY - sx.y;
-    const quick = e.timeStamp - sx.t < 600;
-    sx = null;
-    if (quick && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) root.navigate(dx < 0 ? 1 : -1);
-  }, { passive: true });
+  list.addEventListener('touchmove', (e) => {
+    if (!lx) return;
+    const t1 = e.touches[0];
+    const mx = t1.clientX - lx.x;
+    const my = t1.clientY - lx.y;
+    if (!lx.axis) {
+      if (Math.hypot(mx, my) < 10) return;
+      lx.axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
+      if (lx.axis === 'y') { lx = null; return; }
+      settle();
+    }
+    e.preventDefault();
+    lx.v = (t1.clientX - lx.lastX) / Math.max(1, e.timeStamp - lx.lastT);
+    lx.lastX = t1.clientX;
+    lx.lastT = e.timeStamp;
+    lx.dx = mx;
+    dragX(mx);
+  }, { passive: false });
+  const listEnd = (cancelled) => {
+    if (lx?.axis === 'x') { swallowClick(); releaseX(lx.dx, lx.v, cancelled); }
+    lx = null;
+  };
+  list.addEventListener('touchend', () => listEnd(false));
+  list.addEventListener('touchcancel', () => listEnd(true));
 
   // ---- start
   setPanes(anchor, ctx.events);
