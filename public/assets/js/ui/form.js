@@ -89,7 +89,8 @@ export function button(label, run, { kind = '', iconName = '', small = false } =
 
 /** Runs an async action with the button disabled meanwhile. */
 export async function busy(btn, fn) {
-  btn.disabled = true;
-  btn.classList.add('is-busy');
-  try { return await fn(); } finally { btn.disabled = false; btn.classList.remove('is-busy'); }
+  // btn may be null: event.currentTarget is gone after an await (a confirm sheet).
+  btn?.setAttribute('disabled', '');
+  btn?.classList.add('is-busy');
+  try { return await fn(); } finally { btn?.removeAttribute('disabled'); btn?.classList.remove('is-busy'); }
 }

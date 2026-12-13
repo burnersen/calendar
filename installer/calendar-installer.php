@@ -52,6 +52,33 @@ if (str_starts_with(CAL_VERSION, '__')) {
     exit;
 }
 if (is_file(__DIR__ . '/index.php') && is_file(__DIR__ . '/app-root.php') && cal_app_found()) {
+    // Already here: an older version is brought up to this one (config/ and data/ stay as they are).
+    $root = cal_app_root();
+    $installed = $root !== null ? cal_installed_version($root) : null;
+    if ($root !== null && $installed !== null && version_compare(CAL_VERSION, $installed, '>')) {
+        $error = '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['update'] ?? '') === '1') {
+            try {
+                $zip = cal_download($t);
+                cal_unpack($zip, $root, $t);
+                @unlink($zip);
+                if (function_exists('opcache_reset')) {
+                    @opcache_reset();
+                }
+                @unlink(CAL_TOKEN_FILE);
+                @unlink(__FILE__);
+                cal_page($t('title_update'), '<p class="notice">' . cal_e($t('updated', CAL_VERSION)) . '</p><p><a class="btn btn--primary" href="./">' . cal_e($t('open_app')) . '</a></p>', $lang);
+                exit;
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
+        cal_page($t('title_update'), '<p>' . cal_e($t('update_text', $installed, CAL_VERSION)) . '</p>'
+            . ($error !== '' ? '<p class="notice notice--error">' . cal_e($error) . '</p>' : '')
+            . '<form method="post" action="' . cal_e(basename(__FILE__)) . '?lang=' . $lang . '"><input type="hidden" name="update" value="1">'
+            . '<button class="btn btn--primary" type="submit">' . cal_e($t('update_btn', CAL_VERSION)) . '</button></form>', $lang);
+        exit;
+    }
     cal_page($t('title'), '<p class="notice">' . cal_e($t('already')) . '</p><p><a class="btn btn--primary" href="install.php">' . cal_e($t('continue')) . '</a></p>', $lang);
     exit;
 }
@@ -137,6 +164,31 @@ function cal_embedded(): string
  * does. Leftovers of an earlier try (index.php without the program) do not
  * count as installed, so the installer simply runs again over them.
  */
+/** The folder of the installed program (with vendor/ and src/), or null. */
+function cal_app_root(): ?string
+{
+    $candidates = [dirname(__DIR__), dirname(__DIR__) . '/calendar-app', __DIR__ . '/calendar-app'];
+    if (is_file(__DIR__ . '/app-root.local.php')) {
+        $local = @include __DIR__ . '/app-root.local.php';
+        if (is_string($local)) {
+            array_unshift($candidates, $local);
+        }
+    }
+    foreach ($candidates as $c) {
+        if (@is_file($c . '/vendor/autoload.php') && @is_dir($c . '/src')) {
+            return $c;
+        }
+    }
+    return null;
+}
+
+/** The version of an installed program, from its src/Core/Version.php (null for a Git checkout). */
+function cal_installed_version(string $root): ?string
+{
+    $src = (string) @file_get_contents($root . '/src/Core/Version.php');
+    return preg_match("/const VERSION = '(\\d+\\.\\d+\\.\\d+)'/", $src, $m) ? $m[1] : null;
+}
+
 function cal_app_found(): bool
 {
     $candidates = [dirname(__DIR__), dirname(__DIR__) . '/calendar-app', __DIR__ . '/calendar-app'];
@@ -349,6 +401,11 @@ function cal_texts(): array
             'php_old' => 'Kalender braucht PHP 8.2 oder neuer. Hier läuft PHP %s. Stell die PHP-Version in deinem Hosting-Menü um.',
             'not_built' => 'Diese Datei ist die Vorlage aus dem Quellcode. Lade calendar-installer.php aus einem Release herunter.',
             'already' => 'Kalender ist hier schon entpackt.',
+            'title_update' => 'Kalender aktualisieren',
+            'update_text' => 'Hier ist Kalender %s installiert. Diese Datei enthält Version %s. Programmdateien werden ersetzt, Einstellungen und Daten bleiben, wie sie sind.',
+            'update_btn' => 'Auf Version %s aktualisieren',
+            'updated' => 'Fertig, Kalender ist jetzt auf Version %s. Diese Datei hat sich selbst gelöscht.',
+            'open_app' => 'Kalender öffnen',
             'continue' => 'Weiter zur Einrichtung',
             'chk_php' => 'PHP %s',
             'chk_ext' => 'PHP-Erweiterung %s',
@@ -371,6 +428,11 @@ function cal_texts(): array
             'php_old' => 'Calendar needs PHP 8.2 or newer. This server runs PHP %s. Please switch the PHP version in your hosting panel.',
             'not_built' => 'This file is the template from the source code. Download calendar-installer.php from a release.',
             'already' => 'Calendar is already unpacked here.',
+            'title_update' => 'Update Calendar',
+            'update_text' => 'Calendar %s is installed here. This file contains version %s. Program files are replaced, settings and data stay as they are.',
+            'update_btn' => 'Update to version %s',
+            'updated' => 'Done, Calendar is now at version %s. This file has deleted itself.',
+            'open_app' => 'Open Calendar',
             'continue' => 'Continue with the setup',
             'chk_php' => 'PHP %s',
             'chk_ext' => 'PHP extension %s',

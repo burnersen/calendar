@@ -167,8 +167,9 @@ async function system(host) {
       u.notes ? h('pre.release-notes', u.notes) : null,
       u.install
         ? button(t('admin.update_install'), async (e) => {
+          const btn = e.currentTarget; // gone after the await below
           if (!(await confirmSheet(t('admin.update_confirm', u.latest)))) return;
-          await busy(e.currentTarget, async () => {
+          await busy(btn, async () => {
             try {
               const res = await api.post('admin/update');
               toast(t('admin.updated', res.version), { kind: 'ok' });

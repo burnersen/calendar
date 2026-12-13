@@ -5,6 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-13
+
+### Fixed
+- The update button in Administration did nothing after confirming (the
+  button was gone after the confirmation sheet). Same guard for every button
+  that asks first.
+
+### Added
+- The single file installer also updates: put the newer
+  `calendar-installer.php` into the web folder of an existing installation and
+  open it; it replaces the program files, keeps settings and data, and deletes
+  itself.
+
 ## [1.1.1] - 2026-12-13
 
 ### Changed
