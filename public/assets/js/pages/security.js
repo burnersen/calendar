@@ -87,7 +87,7 @@ async function newRecovery() {
   if (!pw) return;
   try {
     const r = await api.post('security/recovery', { password: pw });
-    const codeEl = h('p.recovery-code', { translate: 'no' }, r.code);
+    const codeEl = h('p.recovery-code', { translate: 'no' }, String(r.code).split('-').map((part, i, all) => h('span', part + (i < all.length - 1 ? '-' : ''))));
     openSheet({
       title: t('recovery.title'),
       dismissable: false,

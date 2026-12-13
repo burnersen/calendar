@@ -192,7 +192,8 @@ input[type=date].input, input[type=time].input { min-width: 0; }
 .status .icon { width: 16px; height: 16px; }
 .status--ok { color: var(--ok); }
 .status--bad { color: var(--danger); }
-.recovery-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; letter-spacing: .08em; text-align: center; padding: 16px; margin: 14px 0; border: 2px dashed var(--accent); border-radius: var(--r); background: var(--accent-soft); color: var(--ink); word-break: break-word; user-select: all; }
+.recovery-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; letter-spacing: .08em; text-align: center; padding: 16px; margin: 14px 0; border: 2px dashed var(--accent); border-radius: var(--r); background: var(--accent-soft); color: var(--ink); user-select: all; }
+.recovery-code span { display: inline-block; white-space: nowrap; } /* line breaks only between groups */
 
 /* Check list (installer, system page) */
 .checklist { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 2px; }
