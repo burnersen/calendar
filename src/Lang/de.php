@@ -150,6 +150,8 @@ return [
     'check.write' => 'Der Webserver muss hier schreiben dürfen (Rechte 750 oder 770).',
     'check.https' => 'Ohne HTTPS geht es nicht. Bei netcup gibt es Let’s Encrypt kostenlos im WCP unter SSL/TLS-Zertifikate.',
     'check.data_outside' => 'Der Ordner data liegt im Webordner. Stell das Dokumentenverzeichnis der Domain auf den Ordner public.',
+    'check.data_protected' => 'Der Ordner data liegt im Webordner, ist aber gesperrt (geprüft). Das geht so. Noch besser: Dokumentenverzeichnis auf den Ordner public stellen.',
+    'check.data_open' => 'Der Ordner data ist über das Web lesbar. Stell das Dokumentenverzeichnis der Domain auf den Ordner public oder sperr den Ordner.',
     'check.cron' => 'Optional: ruf bin/cron.php einmal pro Stunde auf. Ohne Cron räumt die App nebenbei auf.',
     'check.memory' => 'Weniger als 128 MB. Große Kalender können dann knapp werden.',
 

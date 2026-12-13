@@ -38,7 +38,7 @@ final class SystemCheck
     /**
      * @return list<array{id:string, state:string, value:string, hint:string}>
      */
-    public static function run(string $root, ?string $publicDir, bool $https, int $cronLast = 0): array
+    public static function run(string $root, ?string $publicDir, bool $https, int $cronLast = 0, ?\Closure $dataProbe = null): array
     {
         $out = [];
         $out[] = [
@@ -65,7 +65,9 @@ final class SystemCheck
             $realData = realpath($root . '/data') ?: '';
             $realPublic = realpath($publicDir) ?: '';
             $inside = $realData !== '' && $realPublic !== '' && str_starts_with($realData . '/', rtrim($realPublic, '/') . '/');
-            $out[] = ['id' => 'data_outside', 'state' => $inside ? 'bad' : 'ok', 'value' => $inside ? '-' : 'ok', 'hint' => 'check.data_outside'];
+            $out[] = $inside
+                ? self::dataInside($realData, substr($realData, strlen(rtrim($realPublic, '/'))), $dataProbe)
+                : ['id' => 'data_outside', 'state' => 'ok', 'value' => 'ok', 'hint' => 'check.data_outside'];
         }
         $out[] = [
             'id' => 'cron',
@@ -76,6 +78,81 @@ final class SystemCheck
         $mem = (string) ini_get('memory_limit');
         $out[] = ['id' => 'memory', 'state' => self::bytes($mem) >= 128 * 1024 * 1024 || $mem === '-1' ? 'ok' : 'warn', 'value' => $mem, 'hint' => 'check.memory'];
         return $out;
+    }
+
+    /**
+     * The data folder lies inside the web folder (hosts where PHP may not
+     * write above the web root, so the installer had to put the program into
+     * a locked folder there). That is fine as long as the web server really
+     * refuses it: ask the server for a test file. Readable: stop. Refused:
+     * a warning only. No answer: trust the deny rules on Apache and
+     * LiteSpeed, stop elsewhere (nginx ignores .htaccess).
+     *
+     * @param string $relPath path of the data folder below the web folder, like /calendar-app/data
+     * @param (\Closure(string): ?bool)|null $probe true = readable over the web, false = refused, null = unknown
+     * @return array{id:string, state:string, value:string, hint:string}
+     */
+    private static function dataInside(string $dataDir, string $relPath, ?\Closure $probe): array
+    {
+        $readable = $probe !== null ? $probe($relPath) : null;
+        if ($readable === null) {
+            $deny = is_file($dataDir . '/.htaccess') && stripos((string) @file_get_contents($dataDir . '/.htaccess'), 'denied') !== false;
+            $apache = preg_match('/apache|litespeed/i', (string) ($_SERVER['SERVER_SOFTWARE'] ?? '')) === 1;
+            $readable = $deny && $apache ? false : null;
+        }
+        return match ($readable) {
+            false => ['id' => 'data_outside', 'state' => 'warn', 'value' => 'ok', 'hint' => 'check.data_protected'],
+            true => ['id' => 'data_outside', 'state' => 'bad', 'value' => '-', 'hint' => 'check.data_open'],
+            default => ['id' => 'data_outside', 'state' => 'bad', 'value' => '-', 'hint' => 'check.data_outside'],
+        };
+    }
+
+    /**
+     * Builds a probe for run(): puts a random test file into the data folder
+     * and asks the own web server for it. The connection is pinned to the
+     * server's own address, so a forged Host header cannot send it elsewhere.
+     *
+     * @return \Closure(string): ?bool
+     */
+    public static function webProbe(string $dataDir, string $baseUrl, string $serverAddr): \Closure
+    {
+        return static function (string $relPath) use ($dataDir, $baseUrl, $serverAddr): ?bool {
+            $p = parse_url($baseUrl);
+            if (!is_array($p) || !isset($p['scheme'], $p['host']) || !function_exists('curl_init') || !filter_var($serverAddr, FILTER_VALIDATE_IP)) {
+                return null;
+            }
+            $name = 'probe-' . bin2hex(random_bytes(8)) . '.html'; // not .txt: the web root's rules refuse that anyway
+            $secret = bin2hex(random_bytes(16));
+            if (@file_put_contents($dataDir . '/' . $name, $secret) === false) {
+                return null;
+            }
+            try {
+                $port = (int) ($p['port'] ?? ($p['scheme'] === 'https' ? 443 : 80));
+                $url = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $port : '')
+                    . rtrim((string) ($p['path'] ?? ''), '/') . str_replace('%2F', '/', rawurlencode($relPath)) . '/' . $name;
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_CONNECTTIMEOUT => 4,
+                    CURLOPT_TIMEOUT => 6,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                    CURLOPT_RESOLVE => [trim($p['host'], '[]') . ':' . $port . ':' . $serverAddr],
+                    // Our own server, asked for a file we just wrote: the certificate does not matter here.
+                    CURLOPT_SSL_VERIFYPEER => false,
+                    CURLOPT_SSL_VERIFYHOST => 0,
+                ]);
+                $body = curl_exec($ch);
+                $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                curl_close($ch);
+                if (!is_string($body) || $status === 0) {
+                    return null;
+                }
+                return $status === 200 && str_contains($body, $secret);
+            } finally {
+                @unlink($dataDir . '/' . $name);
+            }
+        };
     }
 
     private static function bytes(string $v): int

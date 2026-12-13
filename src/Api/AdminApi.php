@@ -143,7 +143,8 @@ final class AdminApi extends Handler
     public function system(Request $req): Response
     {
         $public = defined('CAL_PUBLIC') ? (string) constant('CAL_PUBLIC') : null;
-        $checks = SystemCheck::run($this->app->config->root(), $public, $req->isHttps() || $this->app->https(), (int) $this->app->settings()->get('cron_last_run'));
+        $probe = SystemCheck::webProbe($this->app->config->dataDir(), $this->app->config->string('base_url'), $req->server('SERVER_ADDR'));
+        $checks = SystemCheck::run($this->app->config->root(), $public, $req->isHttps() || $this->app->https(), (int) $this->app->settings()->get('cron_last_run'), $probe);
         foreach ($checks as &$c) {
             $c['label'] = I18n::t('check.label.' . (str_starts_with($c['id'], 'ext_') ? 'ext' : $c['id']), substr($c['id'], 4));
             $c['hint'] = I18n::t($c['hint']);

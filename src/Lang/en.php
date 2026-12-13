@@ -142,6 +142,8 @@ return [
     'check.write' => 'The web server must be allowed to write here (permissions 750 or 770).',
     'check.https' => 'It does not work without HTTPS. Most hosts offer free Let’s Encrypt certificates.',
     'check.data_outside' => 'The data folder is inside the web folder. Point the document root of the domain to the folder public.',
+    'check.data_protected' => 'The data folder is inside the web folder but locked (checked). That works. Better still: point the document root to the folder public.',
+    'check.data_open' => 'The data folder can be read over the web. Point the document root of the domain to the folder public or lock the folder.',
     'check.cron' => 'Optional: call bin/cron.php once an hour. Without cron the app cleans up along the way.',
     'check.memory' => 'Less than 128 MB. Large calendars may run short.',
 

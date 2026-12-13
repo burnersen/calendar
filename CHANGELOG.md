@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
+### Fixed
+- Installation on hosts where PHP may not write above the web root: the
+  installer puts the program into a locked folder inside the web root, and the
+  server check then refused to go on ("data folder inside the web folder").
+  The check now asks the own web server for a test file in `data/`: refused
+  means a warning only and the installation goes on, readable still stops it.
+
 ## [1.0.1] - 2026-12-13
 
 ### Fixed
