@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.9] - 2026-12-13
+
+### Fixed
+- Double tap on the title: a slower second tap counts too (650 ms), and the
+  date field stays ready long enough for it.
+
 ## [1.1.8] - 2026-12-13
 
 ### Fixed

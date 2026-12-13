@@ -66,10 +66,14 @@ export function init() {
     titleBlock.title = t('nav.title_hint');
     let tapTimer = 0;
     const overlay = dateOverlay(titleBlock, () => { clearTimeout(tapTimer); tapTimer = 0; });
-    titleBlock.addEventListener('click', () => {
-      if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; openMonthPicker(); return; }
+    let lastTap = 0;
+    titleBlock.addEventListener('click', (e) => {
+      const now = e.timeStamp || performance.now();
+      const second = now - lastTap < 650;
+      lastTap = now;
+      if (second) { clearTimeout(tapTimer); tapTimer = 0; lastTap = 0; overlay.open(); return; }
       overlay.arm();
-      tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 300);
+      tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 420);
     });
     titleBlock.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToday(titleBlock); }
@@ -130,7 +134,18 @@ function dateOverlay(block, cancelTap) {
   let timer = 0;
   function disarm() { clearTimeout(timer); input.classList.remove('is-armed'); }
   return {
-    arm() { input.value = state.date; input.classList.add('is-armed'); clearTimeout(timer); timer = setTimeout(() => { if (document.activeElement !== input) disarm(); }, 400); },
+    arm() { input.value = state.date; input.classList.add('is-armed'); clearTimeout(timer); timer = setTimeout(() => { if (document.activeElement !== input) disarm(); }, 700); },
+    /** The second tap missed the field: try to open it anyway, else the month sheet. */
+    open() {
+      input.value = state.date;
+      try {
+        if (typeof input.showPicker !== 'function') throw new Error('none');
+        input.showPicker();
+      } catch {
+        disarm();
+        openMonthPicker();
+      }
+    },
   };
 }
 
