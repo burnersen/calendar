@@ -77,6 +77,10 @@ php -r '
   file_put_contents($argv[5], $out);
 ' "$ROOT/installer/calendar-installer.php" "$VERSION" "$SUM" "$REPO" "$DIST/calendar-installer.php"
 php -l "$DIST/calendar-installer.php" >/dev/null
+# Everything in one file: the ZIP goes right after __halt_compiler();
+# the installer checks it against CAL_ZIP_SHA256 before it unpacks.
+grep -q '__halt_compiler();$' "$DIST/calendar-installer.php"
+cat "$DIST/$ZIP" >> "$DIST/calendar-installer.php"
 if grep -q "__CAL_" "$DIST/calendar-installer.php"; then
   echo "installer placeholders left" >&2
   exit 1

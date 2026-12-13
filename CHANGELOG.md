@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-13
+
+### Changed
+- The single file installer now contains the whole program (about 1 MB):
+  no download from GitHub during the installation, works on hosts without
+  outgoing connections too.
+
 ## [1.0.3] - 2026-12-13
 
 ### Fixed

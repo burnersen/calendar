@@ -69,16 +69,15 @@ Details und wie du ein Problem meldest: [SECURITY.md](SECURITY.md).
    daneben die Datei `calendar-installer-token.php` an. Öffne sie per FTP und
    kopiere den Einmal-Code aus der zweiten Zeile. So kann niemand sonst eine
    frische Installation übernehmen.
-4. Code eingeben. Der Installer lädt das passende Release, prüft die
-   SHA-256-Prüfsumme, legt das Programm **eine Ebene über dem Web-Ordner** ab
+4. Code eingeben. Der Installer enthält das ganze Programm (kein Download
+   nötig), prüft die SHA-256-Prüfsumme, legt das Programm **eine Ebene über dem Web-Ordner** ab
    (`calendar-app/`, oder einen gesperrten Ordner im Web-Ordner, wenn der
    Hoster das nicht erlaubt) und die öffentlichen Dateien in den Web-Ordner.
 5. Die Einrichtung geht von selbst weiter: Server-Prüfung, Datenbank, dein
    Admin-Konto. Den angezeigten Wiederherstellungscode aufschreiben!
 
-Hoster ohne ausgehende Verbindungen: `calendar-vX.Y.Z.zip` desselben Releases
-neben den Installer legen. Dann wird diese Datei genommen, die Prüfsumme wird
-trotzdem geprüft.
+Der Web-Ordner sollte vorher leer sein, Reste früherer Versuche werden
+überschrieben.
 
 ### netcup Webhosting
 

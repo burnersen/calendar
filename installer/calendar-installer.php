@@ -119,6 +119,19 @@ function cal_token(): string
     return preg_match('/^([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/m', $raw, $m) ? $m[1] : '';
 }
 
+/** The release ZIP appended to this file by the build, or '' when there is none. */
+function cal_embedded(): string
+{
+    $fh = @fopen(__FILE__, 'rb');
+    if ($fh === false) {
+        return '';
+    }
+    fseek($fh, __COMPILER_HALT_OFFSET__);
+    $data = (string) stream_get_contents($fh);
+    fclose($fh);
+    return $data;
+}
+
 /**
  * True when the public files left here find their program, like app-root.php
  * does. Leftovers of an earlier try (index.php without the program) do not
@@ -179,6 +192,19 @@ function cal_checks(Closure $t): array
 function cal_download(Closure $t): string
 {
     $tag = 'v' . CAL_VERSION;
+    // The release build appends the whole ZIP after __halt_compiler(): no download needed.
+    $embedded = cal_embedded();
+    if ($embedded !== '') {
+        if (!hash_equals(CAL_ZIP_SHA256, hash('sha256', $embedded))) {
+            throw new RuntimeException($t('err_checksum'));
+        }
+        $file = __DIR__ . '/calendar-embedded-' . bin2hex(random_bytes(6)) . '.zip';
+        if (@file_put_contents($file, $embedded) !== strlen($embedded)) {
+            @unlink($file);
+            throw new RuntimeException($t('err_write'));
+        }
+        return $file;
+    }
     // Hosts without outbound access: the ZIP may be uploaded next to this file by FTP.
     $local = __DIR__ . '/calendar-' . $tag . '.zip';
     if (is_file($local)) {
@@ -319,7 +345,7 @@ function cal_texts(): array
     return [
         'de' => [
             'title' => 'Kalender installieren',
-            'intro' => 'Dieser Assistent lädt Kalender %s von GitHub, prüft die Datei und richtet alles ein. Danach geht es mit der normalen Einrichtung weiter.',
+            'intro' => 'Dieser Assistent enthält Kalender %s komplett, prüft alles und richtet es ein. Danach geht es mit der normalen Einrichtung weiter.',
             'php_old' => 'Kalender braucht PHP 8.2 oder neuer. Hier läuft PHP %s. Stell die PHP-Version in deinem Hosting-Menü um.',
             'not_built' => 'Diese Datei ist die Vorlage aus dem Quellcode. Lade calendar-installer.php aus einem Release herunter.',
             'already' => 'Kalender ist hier schon entpackt.',
@@ -341,7 +367,7 @@ function cal_texts(): array
         ],
         'en' => [
             'title' => 'Install Calendar',
-            'intro' => 'This assistant downloads Calendar %s from GitHub, checks the file and sets everything up. Then the normal setup continues.',
+            'intro' => 'This assistant contains Calendar %s in full, checks everything and sets it up. Then the normal setup continues.',
             'php_old' => 'Calendar needs PHP 8.2 or newer. This server runs PHP %s. Please switch the PHP version in your hosting panel.',
             'not_built' => 'This file is the template from the source code. Download calendar-installer.php from a release.',
             'already' => 'Calendar is already unpacked here.',
@@ -363,3 +389,6 @@ function cal_texts(): array
         ],
     ];
 }
+
+// The release build appends the program ZIP right after this line.
+__halt_compiler();

@@ -66,16 +66,15 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
    `calendar-installer-token.php` next to itself. Open that file by FTP and copy
    the one time code from its second line. This way nobody else can take over a
    fresh installation.
-4. Enter the code. The installer downloads the matching release, checks its
-   SHA-256 checksum, puts the program **one level above the web root**
+4. Enter the code. The installer contains the whole program (no download
+   needed), checks its SHA-256 checksum, puts the program **one level above the web root**
    (`calendar-app/`, or a locked folder inside the web root when the host does
    not allow that) and the public files into the web root.
 5. The setup continues by itself: server check, database, your admin account.
    Write down the recovery code it shows.
 
-Hosts without outgoing connections: upload `calendar-vX.Y.Z.zip` of the same
-release next to the installer. It is used instead of the download, the
-checksum is still checked.
+The web folder should be empty before, leftovers of an earlier try are
+overwritten.
 
 ### netcup web hosting
 
