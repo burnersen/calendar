@@ -31,7 +31,11 @@ final class CalendarCache
     /** Keep at most this many loaded months per calendar. */
     public const MAX_MONTHS = 36;
 
-    /** @var array{ctag:string, sync_token:string, months:list<string>, objects:array<string, array{etag:string, data:string}>} */
+    /** Bounds for loading a whole calendar at once (everything there is). */
+    private const ALL_FROM = '1900-01-01T00:00:00Z';
+    private const ALL_TO = '2200-01-01T00:00:00Z';
+
+    /** @var array{ctag:string, sync_token:string, all:bool, all_tried:int, months:list<string>, objects:array<string, array{etag:string, data:string}>} */
     private array $c;
 
     public function __construct(private readonly UserStore $store, private readonly string $name)
@@ -40,6 +44,8 @@ final class CalendarCache
         $this->c = [
             'ctag' => (string) ($d['ctag'] ?? ''),
             'sync_token' => (string) ($d['sync_token'] ?? ''),
+            'all' => (bool) ($d['all'] ?? false),
+            'all_tried' => (int) ($d['all_tried'] ?? 0),
             'months' => array_values(array_filter((array) ($d['months'] ?? []), 'is_string')),
             'objects' => is_array($d['objects'] ?? null) ? $d['objects'] : [],
         ];
@@ -74,12 +80,51 @@ final class CalendarCache
             }
         }
         // Full reload: forget everything, months are fetched again on demand.
-        $this->c = ['ctag' => $server['ctag'], 'sync_token' => $server['sync_token'], 'months' => [], 'objects' => []];
+        $this->c = ['ctag' => $server['ctag'], 'sync_token' => $server['sync_token'], 'all' => false, 'all_tried' => 0, 'months' => [], 'objects' => []];
         $this->save();
     }
 
     /** Makes sure every month of [from, to) is loaded. */
     public function ensure(CalendarBackend $backend, string $calendarUrl, \DateTimeImmutable $from, \DateTimeImmutable $to): void
+    {
+        if ($this->c['all']) {
+            return;
+        }
+        if (time() - $this->c['all_tried'] > 86400) {
+            $this->loadAll($backend, $calendarUrl);
+            if ($this->c['all']) {
+                return;
+            }
+        }
+        $this->ensureMonths($backend, $calendarUrl, $from, $to);
+    }
+
+    /** One request for the whole calendar; on refusal it waits a day before trying again. */
+    private function loadAll(CalendarBackend $backend, string $calendarUrl): void
+    {
+        // Calendars are small: load all of it once, past and future; changes
+        // come in through refresh() (sync token) afterwards. Scrolling far
+        // then costs no more requests to the provider.
+        try {
+            $objects = $backend->range($calendarUrl, new \DateTimeImmutable(self::ALL_FROM), new \DateTimeImmutable(self::ALL_TO));
+            foreach ($objects as $href => $obj) {
+                $this->c['objects'][$href] = $obj;
+            }
+            $this->c['all'] = true;
+            $this->c['months'] = [];
+            $this->save();
+            return;
+        } catch (DavException $e) {
+            if (in_array($e->reason, ['auth', 'network', 'dns'], true)) {
+                throw $e; // not about the range: the usual error handling
+            }
+            // The provider refuses or chokes on a range that wide: month by month instead.
+            $this->c['all_tried'] = time();
+            $this->save();
+        }
+    }
+
+    private function ensureMonths(CalendarBackend $backend, string $calendarUrl, \DateTimeImmutable $from, \DateTimeImmutable $to): void
     {
         $changed = false;
         foreach (Dates::months($from, $to) as $month) {

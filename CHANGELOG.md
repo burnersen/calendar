@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.11] - 2026-12-13
+
+### Changed
+- Each calendar is loaded completely once (past and future, one request)
+  and kept up to date with sync tokens. Scrolling far back or ahead needs no
+  more requests to the provider, so quick scrolling no longer runs into
+  "not reachable". Providers that refuse such a wide range are loaded month
+  by month as before (another try after a day).
+
 ## [1.1.10] - 2026-12-13
 
 ### Changed
