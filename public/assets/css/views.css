@@ -178,7 +178,6 @@
 .ag-dl strong { font-size: 14px; font-weight: 650; }
 .ag-dl small { font-size: 12px; color: var(--ink-3); }
 .ag-day.is-today .ag-dn { color: var(--accent); }
-.ag-day.is-today .ag-dl strong::after { content: " · " attr(data-today); }
 .ag-day.is-weekend .ag-dl strong { color: var(--ink-2); }
 .ag-list { display: grid; gap: 2px; align-content: start; }
 .ag-special { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 14px; border-radius: var(--r-s); }
@@ -187,6 +186,14 @@
 .ag-special--birthday { color: var(--birthday); font-family: var(--hand); font-size: 19px; padding-top: 2px; padding-bottom: 2px; }
 .ag-empty { padding: 6px 10px; font-family: var(--hand); font-size: 19px; }
 .ag-more { margin: 18px auto 0; display: flex; }
+.ag--endless { position: relative; padding-top: 0; -webkit-overflow-scrolling: touch; }
+.ag-month-head { position: sticky; top: 0; z-index: 1; margin: 0 -20px; padding: 12px 24px 8px; font-family: var(--serif); font-size: 22px; font-weight: 650; letter-spacing: -.01em; background: color-mix(in srgb, var(--paper) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line-2); }
+.ag-month-year { color: var(--ink-3); font-weight: 500; }
+.ag-month-empty { padding: 16px 4px 20px; color: var(--ink-3); font-family: var(--hand); font-size: 19px; border-bottom: 1px solid var(--line-2); }
+button.ag-empty { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; color: var(--ink-3); text-align: left; border-radius: var(--r-s); }
+button.ag-empty span { display: inline-flex; color: var(--ink-3); }
+.ag-special--school { color: var(--school); background: var(--school-bg); font-weight: 600; }
+.ag-day.is-past { opacity: .62; }
 .agenda-item { display: grid; grid-template-columns: 92px 10px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: var(--r); background: transparent; transition: background .12s; }
 .agenda-item:hover { background: color-mix(in srgb, var(--ev) 10%, var(--paper-2)); }
 .agenda-time { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; display: grid; }
@@ -199,6 +206,8 @@
 .empty-state { font-family: var(--hand); }
 @media (max-width: 699px) {
   .ag { padding: 4px 10px 30px; }
+  .ag--endless { padding: 0 10px 96px; }
+  .ag-month-head { margin: 0 -10px; padding: 10px 16px 6px; font-size: 19px; }
   .ag-day { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0; }
   .ag-dn { font-size: 26px; width: 36px; }
   .agenda-item { grid-template-columns: 70px 8px minmax(0, 1fr); gap: 8px; padding: 8px 6px; }
@@ -288,6 +297,7 @@
 .pm-pill--event .ev-mark { opacity: .85; }
 .pm-pill--holiday { background: var(--holiday-bg); color: var(--holiday); }
 .pm-pill--birthday { background: color-mix(in srgb, var(--birthday) 14%, var(--paper)); color: var(--birthday); }
+.pm-pill--school { background: var(--school-bg); color: var(--school); }
 .pm-pill--bridge { border: 1.5px dashed var(--bridge); color: var(--bridge); padding: 3.5px 9px; background: transparent; }
 .pm-item { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; align-items: start; border: 0; background: transparent; padding: 2px 0; text-align: left; color: var(--ink); border-radius: 8px; }
 .pm-item:active { background: var(--paper-2); }

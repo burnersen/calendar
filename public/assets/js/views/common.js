@@ -98,3 +98,10 @@ export function dayBadges(info, { compact = false } = {}) {
 export function schoolHint(info) {
   return info.school.length ? info.school.join(', ') : '';
 }
+
+/** Names of school holidays that begin on key, or '' (a label for the list). */
+export function schoolStart(key, info) {
+  if (!info.school.length) return '';
+  const before = dayInfo(addDays(key, -1)).school;
+  return info.school.filter((n) => !before.includes(n)).join(', ');
+}

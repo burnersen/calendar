@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-13
+
+### Changed
+- The list view scrolls without end into the future and the past, month by
+  month, with the month at the top in the title. A sideways swipe goes a
+  month on, "Today" scrolls back.
+- "Today" is bigger and bolder and swells briefly when tapped.
+- Tapping the month title goes back to today and fetches fresh data; a double
+  tap opens a month picker (year switch plus twelve months).
+
+### Added
+- The first day of school holidays gets a label in the lists, so the green
+  marks in the month grid explain themselves.
+
 ## [1.1.2] - 2026-12-13
 
 ### Fixed

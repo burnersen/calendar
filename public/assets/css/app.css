@@ -63,7 +63,33 @@
 .title-main { font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-sub { color: var(--ink-3); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nav-group { display: flex; align-items: center; gap: 2px; }
-.today-btn { font-weight: 650; }
+.today-btn.btn--small { font-weight: 750; font-size: 16px; min-height: 38px; padding: 6px 16px; letter-spacing: -.01em; color: var(--accent-text); background: var(--accent-soft); border: 0; border-radius: 999px; }
+.title-block { cursor: pointer; border-radius: var(--r); -webkit-tap-highlight-color: transparent; transform-origin: left center; }
+.title-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Short "swell" on tap: a scale bump and a ring that fades out. */
+.today-btn.is-pulse { animation: cal-pulse .42s cubic-bezier(.2, .8, .2, 1); }
+.title-block.is-pulse { animation: cal-pulse-soft .42s cubic-bezier(.2, .8, .2, 1); }
+@keyframes cal-pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  35% { transform: scale(1.14); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+@keyframes cal-pulse-soft {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.06); color: var(--accent); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .today-btn.is-pulse, .title-block.is-pulse { animation-duration: .01s; } }
+/* Month picker (double tap on the title) */
+.mp { display: grid; gap: 14px; padding-bottom: 6px; }
+.mp-head { display: flex; align-items: center; justify-content: space-between; }
+.mp-year { font-family: var(--serif); font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mp-month { min-height: 52px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); font-size: 16px; font-weight: 600; color: var(--ink); transition: transform .12s var(--ease), background .15s; }
+.mp-month:active { transform: scale(.96); }
+.mp-month.is-today { color: var(--accent-text); border-color: var(--accent); }
+.mp-month.is-current { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (hover: hover) { .mp-month:hover:not(.is-current) { background: var(--paper-2); } }
 .view-switch { display: flex; padding: 3px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--line); }
 .view-btn { border: 0; background: transparent; padding: 6px 13px; border-radius: 999px; font-size: 14px; font-weight: 550; color: var(--ink-2); }
 .view-btn[aria-pressed=true] { background: var(--raise); color: var(--ink); box-shadow: var(--shadow-1); }
@@ -120,7 +146,7 @@
   .title-sub { font-size: 12.5px; }
   .view-switch, .top-new, #refresh-btn { display: none; }
   .nav-group .icon-btn { display: none; } /* phones turn pages by swiping */
-  .today-btn { padding: 4px 10px; }
+  .today-btn.btn--small { padding: 6px 14px; font-size: 16.5px; }
   .banner-area { padding: 0 8px 6px; }
   .stage { margin: 0 6px 0; border-radius: var(--r-l) var(--r-l) 0 0; border-bottom: 0; }
   .tabbar {

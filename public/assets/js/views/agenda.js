@@ -1,73 +1,255 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
-// Agenda: the coming weeks as a list, grouped by day, with holidays and
-// birthdays in between.
+// Agenda: a list grouped by day, with holidays and birthdays in between,
+// that scrolls without end into the future and the past, month after
+// month, loading as it goes. The month at the top is the one in the title;
+// a sideways swipe goes a month on.
 
-import { h, icon } from '../core/dom.js';
-import { t, fdate, ftime } from '../core/i18n.js';
+import { h, icon, fill, isPhone, reducedMotion } from '../core/dom.js';
+import { t, fdate, ftime, monthName } from '../core/i18n.js';
 import { emit } from '../core/bus.js';
 import * as D from '../core/dates.js';
+import * as events from '../data/events.js';
+import * as extras from '../data/extras.js';
 import { dayInfo } from '../data/extras.js';
-import { eventTitle, paint, eventClasses, markers } from './common.js';
+import { eventTitle, paint, eventClasses, markers, schoolStart } from './common.js';
 
-const DAYS = 42;
+const EDGE = 1800; // px before the end of the list where the next month loads
 
 export const agendaView = {
   id: 'agenda',
   range(date) {
-    return { from: date, to: D.addDays(date, DAYS) };
+    const m = D.startOfMonth(date);
+    return { from: m, to: D.addMonths(m, 1) };
   },
   step(date, dir) {
-    return D.addDays(date, dir * DAYS);
+    return D.addMonths(D.startOfMonth(date), dir);
   },
   title(date) {
-    const end = D.addDays(date, DAYS - 1);
-    return { main: t('view.agenda'), sub: fdate(date, { day: 'numeric', month: 'short' }) + ' – ' + fdate(end, { day: 'numeric', month: 'short', year: 'numeric' }) };
+    return { main: monthName(D.month(date)), sub: String(D.year(date)) + ' · ' + t('view.agenda') };
   },
   render(ctx) {
     return renderAgenda(ctx);
   },
 };
 
-function renderAgenda({ from, to, events, todayKey }) {
-  const root = h('div.ag', { dataset: { scroll: '1' } });
-  const byDay = new Map();
-  for (const ev of events) {
-    const s = D.eventDays(ev);
-    const first = s.first < from ? from : s.first;
-    for (let k = first; k <= s.last && k < to; k = D.addDays(k, 1)) {
-      if (!byDay.has(k)) byDay.set(k, []);
-      byDay.get(k).push(ev);
-    }
+function renderAgenda(ctx) {
+  let todayKey = ctx.todayKey;
+  let selected = ctx.date;
+  // The list scrolls by itself; no [data-scroll], so a swipe's neighbour
+  // pages keep their own place instead of copying this one.
+  const root = h('div.ag.ag--endless', { dataset: { ownScroll: '1', layout: isPhone() ? 'phone' : 'wide' } });
+
+  let listFrom = D.addMonths(D.startOfMonth(selected), -1);
+  let listTo = D.addMonths(D.startOfMonth(selected), 2);
+  const blocks = new Map(); // month start -> element
+  let sections = [];
+  let loadingUp = false;
+  let loadingDown = false;
+  let syncing = false;
+
+  async function monthData(m) {
+    const to = D.addMonths(m, 1);
+    await extras.ensure(m, to);
+    return events.range(m, to);
   }
-  let shown = 0;
-  for (const key of D.range(from, to)) {
-    const evs = byDay.get(key) || [];
-    const info = dayInfo(key);
-    const special = info.holiday || info.birthdays.length;
-    if (!evs.length && !special && key !== todayKey) continue;
-    shown++;
-    const day = h('section.ag-day', { class: [key === todayKey ? 'is-today' : '', D.weekday(key) >= 6 ? 'is-weekend' : ''] });
-    day.append(h('button.ag-date', { type: 'button', onclick: () => emit('nav:go', { view: 'day', date: key }) },
-      h('span.ag-dn', String(D.day(key))),
-      h('span.ag-dl', h('strong', fdate(key, { weekday: 'long' })), h('small', fdate(key, { month: 'long', year: 'numeric' })))));
-    const list = h('div.ag-list');
-    if (info.holiday) list.append(h('div.ag-special.ag-special--holiday', icon('flag'), info.holiday));
-    for (const b of info.birthdays) list.append(h('div.ag-special.ag-special--birthday', icon('cake'), b.age ? t('birthday.with_age', b.name, b.age) : t('birthday.plain', b.name)));
-    if (!evs.length && !special) list.append(h('p.muted.ag-empty', t('view.no_events_today')));
+
+  function monthBlock(m, evs) {
+    const to = D.addMonths(m, 1);
+    const block = h('div.ag-month', { dataset: { month: m } },
+      h('div.ag-month-head', h('span', monthName(D.month(m))), ' ', h('span.ag-month-year', String(D.year(m)))));
+    const byDay = new Map();
     for (const ev of evs) {
-      const time = ev.allDay ? t('event.all_day_short')
-        : ev.start.slice(0, 10) === key ? ftime(ev.start) + (ev.end.slice(0, 10) === key ? '–' + ftime(ev.end) : ' →')
-          : ev.end.slice(0, 10) === key ? '→ ' + ftime(ev.end) : t('event.all_day_short');
-      const el = h('button.agenda-item', { type: 'button', class: eventClasses(ev), onclick: () => emit('event:open', { ev, anchor: el }) },
-        h('span.agenda-time', time),
-        h('span.agenda-dot'),
-        h('span.agenda-text', h('span.agenda-title', eventTitle(ev), markers(ev)), ev.location ? h('span.agenda-loc', ev.location) : null));
-      list.append(paint(el, ev));
+      const s = D.eventDays(ev);
+      for (let k = s.first < m ? m : s.first; k <= s.last && k < to; k = D.addDays(k, 1)) {
+        if (!byDay.has(k)) byDay.set(k, []);
+        byDay.get(k).push(ev);
+      }
     }
-    day.append(list);
-    root.append(day);
+    let count = 0;
+    for (const key of D.range(m, to)) {
+      const dayEvs = byDay.get(key) || [];
+      const info = dayInfo(key);
+      const school = schoolStart(key, info);
+      const special = info.holiday || info.birthdays.length || school;
+      if (!dayEvs.length && !special && key !== todayKey && key !== selected) continue;
+      block.append(daySection(key, dayEvs, info, school, todayKey));
+      count++;
+    }
+    if (!count) block.append(h('p.ag-month-empty', t('view.month_free')));
+    return block;
   }
-  if (!shown) root.append(h('p.empty-state', t('view.no_events')));
-  root.append(h('button.btn.btn--ghost.ag-more', { type: 'button', onclick: () => emit('nav:go', { view: 'agenda', date: to }) }, t('view.later'), icon('chevron-right')));
+
+  const indexSections = () => { sections = [...root.querySelectorAll('.ag-day')]; };
+  const headH = () => root.querySelector('.ag-month-head')?.offsetHeight || 0;
+
+  function sectionAtTop() {
+    const y = root.scrollTop + headH() + 6;
+    let lo = 0;
+    let hi = sections.length - 1;
+    let found = null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const s = sections[mid];
+      if (s.offsetTop + s.offsetHeight > y) { found = s; hi = mid - 1; } else { lo = mid + 1; }
+    }
+    return found;
+  }
+
+  /** Runs change() and keeps what is at the top of the list where it was. */
+  function keepPosition(change) {
+    const st = root.scrollTop;
+    const sec = sectionAtTop();
+    const day = sec?.dataset.day;
+    const block = [...root.children].find((b) => b.offsetTop + b.offsetHeight > st);
+    const month = block?.dataset.month;
+    const secOff = sec ? sec.offsetTop - st : 0;
+    const blockOff = block ? block.offsetTop - st : 0;
+    change();
+    indexSections();
+    const again = day ? root.querySelector(`.ag-day[data-day="${day}"]`) : null;
+    if (again) { root.scrollTop = again.offsetTop - secOff; return; }
+    const b2 = month ? root.querySelector(`.ag-month[data-month="${month}"]`) : null;
+    if (b2) root.scrollTop = b2.offsetTop - blockOff;
+  }
+
+  async function renderInitial() {
+    const ms = [];
+    for (let m = listFrom; m < listTo; m = D.addMonths(m, 1)) ms.push(m);
+    const data = await Promise.all(ms.map(monthData));
+    fill(root);
+    blocks.clear();
+    ms.forEach((m, i) => { const b = monthBlock(m, data[i]); blocks.set(m, b); root.append(b); });
+    indexSections();
+  }
+
+  async function prependMonth() {
+    if (loadingUp) return;
+    loadingUp = true;
+    try {
+      const m = D.addMonths(listFrom, -1);
+      const b = monthBlock(m, await monthData(m));
+      keepPosition(() => { root.prepend(b); blocks.set(m, b); });
+      listFrom = m;
+    } finally {
+      loadingUp = false;
+    }
+  }
+
+  async function appendMonth() {
+    if (loadingDown) return;
+    loadingDown = true;
+    try {
+      const m = listTo;
+      const b = monthBlock(m, await monthData(m));
+      root.append(b);
+      blocks.set(m, b);
+      listTo = D.addMonths(m, 1);
+      indexSections();
+    } finally {
+      loadingDown = false;
+    }
+  }
+
+  async function refreshAll() {
+    const ms = [...blocks.keys()].sort();
+    const data = await Promise.all(ms.map(monthData));
+    keepPosition(() => {
+      ms.forEach((m, i) => {
+        const b = monthBlock(m, data[i]);
+        blocks.get(m)?.replaceWith(b);
+        blocks.set(m, b);
+      });
+    });
+  }
+
+  /** Scrolls to key (a shown day, or the nearest one after it in its month). */
+  async function scrollTo(key, smooth) {
+    while (key < listFrom) await prependMonth();
+    while (key >= listTo) await appendMonth();
+    let sec = root.querySelector(`.ag-day[data-day="${key}"]`);
+    if (!sec) {
+      // Redraw that month with the day in it (shown even when empty).
+      const m = D.startOfMonth(key);
+      const b = monthBlock(m, await monthData(m));
+      blocks.get(m)?.replaceWith(b);
+      blocks.set(m, b);
+      indexSections();
+      sec = root.querySelector(`.ag-day[data-day="${key}"]`) || b;
+    }
+    const target = Math.max(0, sec.offsetTop - (sec.classList.contains('ag-month') ? 0 : headH()) - 2);
+    syncing = true;
+    const far = Math.abs(target - root.scrollTop) > root.clientHeight * 3;
+    root.scrollTo({ top: target, behavior: smooth && !far && !reducedMotion() ? 'smooth' : 'auto' });
+    const release = () => { if (!syncing) return; syncing = false; root.dispatchEvent(new Event('scroll')); };
+    if ('onscrollend' in root) { root.addEventListener('scrollend', release, { once: true }); setTimeout(release, 900); }
+    else setTimeout(release, smooth ? 650 : 50);
+  }
+
+  let frame = 0;
+  root.addEventListener('scroll', () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      // Not while a jump scrolls: loading moves the content under it.
+      if (syncing) return;
+      if (root.scrollTop < EDGE) prependMonth();
+      if (root.scrollHeight - root.scrollTop - root.clientHeight < EDGE) appendMonth();
+      const key = sectionAtTop()?.dataset.day;
+      if (key && key !== selected && root.classList.contains('view') && !root.classList.contains('is-neighbour')) {
+        selected = key;
+        emit('nav:select', key);
+      }
+    });
+  }, { passive: true });
+
+  const ready = renderInitial();
+  root.afterMount = () => {
+    ready.then(() => {
+      const sec = root.querySelector(`.ag-day[data-day="${selected}"]`);
+      if (!sec) return;
+      syncing = true;
+      root.scrollTop = Math.max(0, sec.offsetTop - headH() - 2);
+      requestAnimationFrame(() => { syncing = false; });
+    });
+  };
+  /** New data (sync, a change): redraw in place, keep the place. */
+  root.update = (next) => {
+    todayKey = next.todayKey;
+    if (next.date !== selected) { selected = next.date; ready.then(() => scrollTo(next.date, true)); }
+    return ready.then(refreshAll);
+  };
+  /** "Today" and jumps from elsewhere: scroll there instead of a new page. */
+  root.jumpTo = (date) => {
+    selected = date;
+    ready.then(() => scrollTo(date, true));
+    return true;
+  };
   return root;
+}
+
+function daySection(key, evs, info, school, todayKey) {
+  const day = h('section.ag-day', { dataset: { day: key }, class: [key === todayKey ? 'is-today' : '', key < todayKey ? 'is-past' : '', D.weekday(key) >= 6 ? 'is-weekend' : ''] });
+  day.append(h('button.ag-date', { type: 'button', onclick: () => emit('nav:go', { view: 'day', date: key }) },
+    h('span.ag-dn', String(D.day(key))),
+    h('span.ag-dl', h('strong', key === todayKey ? t('nav.today') : fdate(key, { weekday: 'long' })), h('small', fdate(key, { weekday: key === todayKey ? 'long' : undefined, day: 'numeric', month: 'long', year: 'numeric' })))));
+  const list = h('div.ag-list');
+  if (info.holiday) list.append(h('div.ag-special.ag-special--holiday', icon('flag'), info.holiday));
+  if (school) list.append(h('div.ag-special.ag-special--school', icon('sun'), t('day.school_starts', school)));
+  for (const b of info.birthdays) list.append(h('div.ag-special.ag-special--birthday', icon('cake'), b.age ? t('birthday.with_age', b.name, b.age) : t('birthday.plain', b.name)));
+  if (!evs.length && !info.holiday && !info.birthdays.length) {
+    list.append(h('button.ag-empty', { type: 'button', onclick: () => emit('event:new', { start: key, end: D.addDays(key, 1), allDay: true, askTime: true }) },
+      t(key === todayKey ? 'view.no_events_today' : 'view.day_free'), h('span', icon('plus'))));
+  }
+  for (const ev of evs) {
+    const time = ev.allDay ? t('event.all_day_short')
+      : ev.start.slice(0, 10) === key ? ftime(ev.start) + (ev.end.slice(0, 10) === key ? '–' + ftime(ev.end) : ' →')
+        : ev.end.slice(0, 10) === key ? '→ ' + ftime(ev.end) : t('event.all_day_short');
+    const el = h('button.agenda-item', { type: 'button', class: eventClasses(ev), onclick: () => emit('event:open', { ev, anchor: el }) },
+      h('span.agenda-time', time),
+      h('span.agenda-dot'),
+      h('span.agenda-text', h('span.agenda-title', eventTitle(ev), markers(ev)), ev.location ? h('span.agenda-loc', ev.location) : null));
+    list.append(paint(el, ev));
+  }
+  day.append(list);
+  return day;
 }

@@ -3,7 +3,7 @@
 // the page turn, keeps the header, sidebar and hash in step.
 
 import { h, $, icon, isPhone, fill } from './core/dom.js';
-import { t, fdate } from './core/i18n.js';
+import { t, fdate, monthName } from './core/i18n.js';
 import { on, emit } from './core/bus.js';
 import { state, setView, todayKey, savePrefs } from './core/state.js';
 import * as D from './core/dates.js';
@@ -55,8 +55,23 @@ export function init() {
   for (const b of document.querySelectorAll('[data-nav]')) {
     b.addEventListener('click', () => {
       const n = b.dataset.nav;
-      if (n === 'today') { show(state.view, todayKey(), 0); syncNow({ force: true }).catch(() => null); }
+      if (n === 'today') goToday(b);
       else go(n === 'next' ? 1 : -1);
+    });
+  }
+  // The title: one tap back to today (and fresh data), two taps pick a month.
+  const titleBlock = $('.title-block');
+  if (titleBlock) {
+    titleBlock.setAttribute('role', 'button');
+    titleBlock.tabIndex = 0;
+    titleBlock.title = t('nav.title_hint');
+    let tapTimer = 0;
+    titleBlock.addEventListener('click', () => {
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; openMonthPicker(); return; }
+      tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 260);
+    });
+    titleBlock.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToday(titleBlock); }
     });
   }
   for (const b of document.querySelectorAll('[data-view]')) {
@@ -69,6 +84,58 @@ export function init() {
     stage.firstElementChild?.tick?.();
     if (current && current.today !== todayKey()) refresh();
   }, 60000);
+}
+
+/** Back to today with fresh data; el gets a short pulse as feedback. */
+function goToday(el) {
+  pulse(el);
+  haptic('light');
+  show(state.view, todayKey(), 0);
+  syncNow({ force: true }).catch(() => null);
+}
+
+function pulse(el) {
+  if (!el) return;
+  el.classList.remove('is-pulse');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('is-pulse');
+  el.addEventListener('animationend', () => el.classList.remove('is-pulse'), { once: true });
+}
+
+/** A sheet with a year switch and the twelve months. */
+function openMonthPicker() {
+  haptic('light');
+  const today = todayKey();
+  const shownY = D.year(state.date);
+  const shownM = D.month(state.date);
+  let year = shownY;
+  const label = h('strong.mp-year');
+  const grid = h('div.mp-grid');
+  const draw = () => {
+    label.textContent = String(year);
+    fill(grid, ...Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      return h('button.mp-month', {
+        type: 'button',
+        class: [year === shownY && m === shownM ? 'is-current' : '', year === D.year(today) && m === D.month(today) ? 'is-today' : ''],
+        onclick: () => {
+          s.close();
+          const key = year === D.year(today) && m === D.month(today) ? today : `${year}-${String(m).padStart(2, '0')}-01`;
+          haptic('select');
+          show(state.view, key, stage.firstElementChild?.jumpTo ? 0 : undefined);
+        },
+      }, monthName(m, 'short'));
+    }));
+  };
+  const step = (d) => { year += d; haptic('select'); draw(); };
+  const body = h('div.mp',
+    h('div.mp-head',
+      h('button.icon-btn', { type: 'button', 'aria-label': t('nav.prev_year'), onclick: () => step(-1) }, icon('chevron-left')),
+      label,
+      h('button.icon-btn', { type: 'button', 'aria-label': t('nav.next_year'), onclick: () => step(1) }, icon('chevron-right'))),
+    grid);
+  draw();
+  const s = openSheet({ title: t('nav.pick_month'), body, size: 'small' });
 }
 
 function go(dir) {

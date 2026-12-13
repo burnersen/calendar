@@ -19,7 +19,7 @@ import { dayInfo } from '../data/extras.js';
 import { syncNow } from '../data/sync.js';
 import { haptic } from '../core/haptics.js';
 import { pullIndicator, THRESHOLD } from '../ui/pull.js';
-import { decorateDay, eventTitle, paint, eventClasses, markers, schoolHint } from './common.js';
+import { decorateDay, eventTitle, paint, eventClasses, markers, schoolHint, schoolStart } from './common.js';
 
 const FOLD_KEY = 'cal.pm.folded';
 const MAX_DOTS = 4;
@@ -291,9 +291,10 @@ export function renderPhoneMonth(ctx) {
     for (const key of D.range(m, to)) {
       const dayEvs = byDay.get(key) || [];
       const info = dayInfo(key);
-      const special = info.holiday || info.birthdays.length || info.bridge;
+      const school = schoolStart(key, info);
+      const special = info.holiday || info.birthdays.length || info.bridge || school;
       if (!dayEvs.length && !special && key !== todayKey && !extraDays.has(key)) continue;
-      block.append(daySection(key, dayEvs, info, todayKey));
+      block.append(daySection(key, dayEvs, info, todayKey, school));
       count++;
     }
     if (!count) block.append(h('p.pm-month-empty', t('view.month_free')));
@@ -413,7 +414,7 @@ export function renderPhoneMonth(ctx) {
     syncing = true;
     const far = Math.abs(target - list.scrollTop) > list.clientHeight * 3;
     list.scrollTo({ top: target, behavior: smooth && !far && !reducedMotion() ? 'smooth' : 'auto' });
-    const release = () => { syncing = false; };
+    const release = () => { if (!syncing) return; syncing = false; list.dispatchEvent(new Event('scroll')); };
     if ('onscrollend' in list) {
       list.addEventListener('scrollend', release, { once: true });
       setTimeout(release, 900);
@@ -444,9 +445,10 @@ export function renderPhoneMonth(ctx) {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
+      // Not while a jump scrolls: loading moves the content under it.
+      if (syncing) return;
       if (list.scrollTop < EDGE) prependMonth();
       if (list.scrollHeight - list.scrollTop - list.clientHeight < EDGE) appendMonth();
-      if (syncing) return;
       const sec = sectionAtTop();
       const key = sec?.dataset.day;
       if (key && key !== selected) {
@@ -555,13 +557,14 @@ function dayLabel(key, todayKey) {
   return fdate(key, { weekday: 'long' });
 }
 
-function daySection(key, evs, info, todayKey) {
+function daySection(key, evs, info, todayKey, school = '') {
   const sec = h('section.pm-sec', { dataset: { day: key }, class: [key === todayKey ? 'is-today' : '', key < todayKey ? 'is-past' : ''] });
   sec.append(h('button.pm-sec-head', { type: 'button', onclick: () => emit('nav:go', { view: 'day', date: key }) },
     h('strong', dayLabel(key, todayKey)), ' ', h('span', fdate(key, { day: '2-digit', month: '2-digit', year: '2-digit' }))));
 
   const pills = h('div.pm-pills');
   if (info.holiday) pills.append(h('span.pm-pill.pm-pill--holiday', info.holiday));
+  if (school) pills.append(h('span.pm-pill.pm-pill--school', icon('sun'), t('day.school_starts', school)));
   for (const b of info.birthdays) pills.append(h('span.pm-pill.pm-pill--birthday', icon('cake'), b.age ? t('birthday.with_age', b.name, b.age) : t('birthday.plain', b.name)));
   if (info.bridge) pills.append(h('span.pm-pill.pm-pill--bridge', { title: t('day.bridge_hint') }, t('day.bridge')));
   const timed = [];
