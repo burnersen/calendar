@@ -15,7 +15,6 @@ import { swipe } from './ui/drag.js';
 import { pullToRefresh } from './ui/pull.js';
 import { syncNow } from './data/sync.js';
 import { haptic } from './core/haptics.js';
-import { miniMonth } from './ui/minimonth.js';
 import { dayView, weekView } from './views/timegrid.js';
 import { monthView } from './views/month.js';
 import { yearView } from './views/year.js';
@@ -191,7 +190,6 @@ async function render(dir, rebuild = false) {
   // New data for the same view: views that can, redraw in place (no jump).
   if (!rebuild && dir === 0 && same && old?.update && (old.dataset.layout === 'phone') === isPhone()) {
     old.update(ctx);
-    renderMini();
     return;
   }
   const el = view.render(ctx);
@@ -203,7 +201,6 @@ async function render(dir, rebuild = false) {
     el.afterMount?.();
     if (keep) el.querySelectorAll('[data-scroll]').forEach((x, i) => { if (keep[i] !== undefined) x.scrollTop = keep[i]; });
   }, dir);
-  renderMini();
 }
 
 /** Builds the page of the current view at date, ready to be shown. */
@@ -306,7 +303,6 @@ function liveSwipe() {
         current = { view: target.view, date: target.date, from: target.from, to: target.to, today: target.today };
         writeHash();
         updateChrome();
-        renderMini();
       });
     },
   };
@@ -323,11 +319,6 @@ function updateChrome() {
   if (td) td.title = fdate(todayKey(), { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function renderMini() {
-  const host = $('#minimonth');
-  if (!host || !state.range) return;
-  miniMonth(host, { shown: state.date, selected: state.date, todayKey: todayKey(), weekStart: D.weekStartOf(state.prefs), rangeFrom: state.range.from, rangeTo: state.range.to });
-}
 
 export function renderCalendarList() {
   const host = $('#calendar-list');

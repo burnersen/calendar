@@ -44,7 +44,6 @@ $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year'
       <span class="brand-name"><?= $t('app.name') ?></span>
     </div>
     <button class="btn btn--primary btn--block side-new" type="button" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><?= $t('event.new') ?></button>
-    <div class="minimonth" id="minimonth"></div>
     <div class="side-section">
       <p class="side-title"><?= $t('nav.calendars') ?></p>
       <div class="calendar-list" id="calendar-list"></div>
