@@ -12,7 +12,6 @@ namespace Calendar\Admin;
 
 use Calendar\App;
 use Calendar\Core\Log;
-use Calendar\Core\Version;
 
 /**
  * Updates without anyone pressing a button: after a page or API request
@@ -34,8 +33,8 @@ final class AutoUpdate
     {
         $c = $this->app->config;
         return $c->bool('updates.auto') && $c->bool('updates.check') && $c->bool('updates.install_from_app')
-            && $this->app->settings()->bool('update_check') && $this->app->settings()->bool('auto_update')
-            && !Version::isDev();
+            && $this->app->settings()->bool('update_check') && $this->app->settings()->bool('auto_update');
+        // A Git checkout ("dev") never installs anything: Updater::check() reports nothing newer there.
     }
 
     /** True when the last check is old enough for a new one. */

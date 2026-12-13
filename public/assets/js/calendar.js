@@ -34,7 +34,7 @@ let tickTimer = 0;
 
 export function init() {
   stage = $('#stage');
-  swipe(stage, (dir) => { haptic('select'); go(dir); });
+  swipe(stage, liveSwipe());
   pullToRefresh(stage, () => syncNow({ force: true }));
   // Phone and desktop lay some views out differently: redraw when crossing over.
   matchMedia('(max-width: 699px)').addEventListener('change', () => { if (current) render(0, true); });
@@ -137,6 +137,112 @@ async function render(dir, rebuild = false) {
     if (keep) el.querySelectorAll('[data-scroll]').forEach((x, i) => { if (keep[i] !== undefined) x.scrollTop = keep[i]; });
   }, dir);
   renderMini();
+}
+
+/** Builds the page of the current view at date, ready to be shown. */
+async function buildPage(date) {
+  const view = VIEWS[state.view];
+  const { from, to } = view.range(date, state.prefs);
+  await extras.ensure(from, to);
+  const evs = await events.range(from, to);
+  const today = todayKey();
+  const el = view.render({ date, from, to, events: evs, todayKey: today, prefs: state.prefs });
+  el.classList.add('view', 'is-neighbour');
+  return { el, date, from, to, today, view: state.view };
+}
+
+/**
+ * Swiping through pages like a native app: the page follows the finger
+ * with its neighbours on both sides (built when the swipe starts), and
+ * glides on to the next one or back when the finger lets go.
+ */
+function liveSwipe() {
+  let pages = null; // { prev, next } promises -> built pages
+  let shown = { prev: null, next: null };
+  let width = 0;
+  let cur = null;
+  let lastDx = 0;
+  const place = (dx) => {
+    lastDx = dx;
+    cur?.style.setProperty('transform', `translate3d(${dx}px, 0, 0)`);
+    shown.prev?.el.style.setProperty('transform', `translate3d(${dx - width}px, 0, 0)`);
+    shown.next?.el.style.setProperty('transform', `translate3d(${dx + width}px, 0, 0)`);
+  };
+  const attach = (side, page) => {
+    if (!pages || !page) return;
+    shown[side] = page;
+    stage.append(page.el);
+    page.el.afterMount?.();
+    // Same scroll position as the page on screen (hours of the day stay put).
+    const sc = cur ? [...cur.querySelectorAll('[data-scroll]')].map((x) => x.scrollTop) : [];
+    page.el.querySelectorAll('[data-scroll]').forEach((x, i) => { if (sc[i] !== undefined) x.scrollTop = sc[i]; });
+    place(lastDx);
+  };
+  const cleanup = () => {
+    for (const p of [shown.prev, shown.next]) p?.el.remove();
+    shown = { prev: null, next: null };
+    pages = null;
+  };
+  return {
+    start() {
+      cur = stage.firstElementChild;
+      if (!cur) return;
+      width = stage.clientWidth;
+      lastDx = 0;
+      const view = VIEWS[state.view];
+      const mine = { prev: buildPage(view.step(state.date, -1)), next: buildPage(view.step(state.date, 1)) };
+      pages = mine;
+      mine.prev.then((p) => { if (pages === mine) attach('prev', p); }).catch(() => null);
+      mine.next.then((p) => { if (pages === mine) attach('next', p); }).catch(() => null);
+    },
+    move(dx) {
+      place(dx);
+    },
+    end(dir, dx) {
+      const side = dir > 0 ? 'next' : 'prev';
+      const target = dir ? shown[side] : null;
+      const timing = { duration: dir ? Math.max(180, 340 * (1 - Math.abs(dx) / width)) : 240, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+      if (dir && !target) {
+        // Not built yet (slow connection): turn the page the usual way.
+        cleanup();
+        cur?.style.removeProperty('transform');
+        haptic('select');
+        go(dir);
+        return;
+      }
+      const to = dir ? -dir * width : 0;
+      const els = [[cur, 0], [shown.prev?.el, -width], [shown.next?.el, width]];
+      const anims = [];
+      for (const [el, off] of els) {
+        if (!el) continue;
+        anims.push(el.animate([{ transform: `translate3d(${dx + off}px, 0, 0)` }, { transform: `translate3d(${to + off}px, 0, 0)` }], timing));
+        el.style.setProperty('transform', `translate3d(${to + off}px, 0, 0)`);
+      }
+      if (dir) haptic('select');
+      Promise.all(anims.map((a) => a.finished.catch(() => null))).then(() => {
+        if (!dir) {
+          cur?.style.removeProperty('transform');
+          cleanup();
+          return;
+        }
+        // The neighbour becomes the page.
+        const other = shown[dir > 0 ? 'prev' : 'next'];
+        other?.el.remove();
+        cur?.remove();
+        target.el.classList.remove('is-neighbour');
+        target.el.style.removeProperty('transform');
+        shown = { prev: null, next: null };
+        pages = null;
+        ++renderSeq;
+        setView(state.view, target.date);
+        state.range = { from: target.from, to: target.to };
+        current = { view: target.view, date: target.date, from: target.from, to: target.to, today: target.today };
+        writeHash();
+        updateChrome();
+        renderMini();
+      });
+    },
+  };
 }
 
 function updateChrome() {

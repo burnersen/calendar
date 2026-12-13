@@ -84,7 +84,7 @@
   background: var(--paper); background-image: var(--grain); border: 1px solid var(--line-2); box-shadow: var(--shadow-2);
   overflow: hidden; perspective: 2200px;
 }
-.stage > .view { position: absolute; inset: 0; }
+.stage > .view { position: absolute; inset: 0; z-index: 1; background: var(--paper); background-image: var(--grain); }
 .stage.is-loading::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 200% 100%; animation: shimmer 1.1s linear infinite; z-index: 5; }
 .boot-paper { padding: 40px; display: grid; gap: 18px; }
 .boot-line { height: 14px; border-radius: 7px; background: var(--line-2); width: 60%; animation: pulse 1.4s ease-in-out infinite; }
@@ -94,9 +94,8 @@
 .empty-icon { width: 48px; height: 48px; color: var(--ink-3); }
 
 /* Page turning */
-.flip-leaf { position: absolute; left: 0; top: 0; z-index: 20; background: var(--paper); background-image: var(--grain); overflow: hidden; backface-visibility: hidden; will-change: transform; pointer-events: none; box-shadow: var(--shadow-3); }
+.flip-leaf { position: absolute; left: 0; top: 0; z-index: 0; background: var(--paper); background-image: var(--grain); overflow: hidden; will-change: transform, opacity; pointer-events: none; }
 .flip-leaf > .view { position: absolute; inset: 0; }
-.flip-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .18), rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .1)); opacity: 0; }
 
 /* Tab bar (phones) */
 .tabbar { display: none; }
@@ -379,3 +378,5 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
   .view-btn { padding: 6px 10px; }
   .topbar { gap: 8px; }
 }
+.stage > .view.is-neighbour { z-index: 1; pointer-events: none; }
+.stage > .view.is-neighbour { box-shadow: 0 0 0 1px var(--line-2); }

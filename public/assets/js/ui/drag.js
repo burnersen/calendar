@@ -85,20 +85,45 @@ export function draggable(el, handlers) {
   });
 }
 
-/** Horizontal swipe on touch screens, for turning pages. */
-export function swipe(el, onSwipe) {
-  let x0 = 0; let y0 = 0; let t0 = 0; let active = false;
+/**
+ * Horizontal swipe on touch screens: { start(), move(dx), end(dir, dx) }.
+ * dir is 1 / -1 when the swipe went far enough (a third of the width or a
+ * quick flick), 0 when the page should glide back. Elements with
+ * [data-own-swipe] handle their own swiping.
+ */
+export function swipe(el, { start, move, end }) {
+  let x0 = 0; let y0 = 0; let axis = null; let active = false; let dx = 0; let lastX = 0; let lastT = 0; let v = 0;
+  const dragging = () => document.documentElement.classList.contains('is-dragging');
   el.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1 || document.documentElement.classList.contains('is-dragging') || e.target.closest('[data-own-swipe]')) { active = false; return; }
-    active = true;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    active = e.touches.length === 1 && !dragging() && !e.target.closest('[data-own-swipe], dialog');
+    if (!active) return;
+    x0 = lastX = e.touches[0].clientX; y0 = e.touches[0].clientY; lastT = e.timeStamp; axis = null; dx = 0; v = 0;
   }, { passive: true });
-  el.addEventListener('touchend', (e) => {
-    if (!active || document.documentElement.classList.contains('is-dragging')) return;
+  el.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    if (dragging()) { if (axis === 'x') end(0, dx); active = false; return; }
+    const t = e.touches[0];
+    const mx = t.clientX - x0;
+    const my = t.clientY - y0;
+    if (!axis) {
+      if (Math.hypot(mx, my) < 10) return;
+      axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
+      if (axis === 'y') { active = false; return; }
+      start();
+    }
+    e.preventDefault();
+    v = (t.clientX - lastX) / Math.max(1, e.timeStamp - lastT);
+    lastX = t.clientX; lastT = e.timeStamp;
+    dx = mx;
+    move(dx);
+  }, { passive: false });
+  const finish = () => {
+    if (!active || axis !== 'x') { active = false; return; }
     active = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - x0;
-    const dy = t.clientY - y0;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - t0 < 700) onSwipe(dx < 0 ? 1 : -1);
-  }, { passive: true });
+    const w = el.clientWidth;
+    const go = Math.abs(dx) > w / 3 || (Math.abs(v) > 0.35 && Math.abs(dx) > 30 && Math.sign(v) === Math.sign(dx));
+    end(go ? (dx < 0 ? 1 : -1) : 0, dx);
+  };
+  el.addEventListener('touchend', finish);
+  el.addEventListener('touchcancel', () => { if (active && axis === 'x') end(0, dx); active = false; });
 }
