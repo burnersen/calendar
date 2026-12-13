@@ -201,7 +201,8 @@ tools/build-release.sh 1.2.3                       # release files into dist/
 Code layout: `src/` (PHP, namespace `Calendar\`), `public/` (web root, ES
 modules in `public/assets/js` without a build step), `tests/`, `tools/`,
 `installer/`. Releases are built by GitHub Actions when a tag `vX.Y.Z` is
-pushed. Dependabot updates are merged by themselves when the checks pass and
+pushed, or with Actions, Release, Run workflow (version, dry run on or off),
+which creates the tag on `main` itself. Dependabot updates are merged by themselves when the checks pass and
 lead to a patch release when they change a shipped dependency.
 
 ## License

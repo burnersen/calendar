@@ -1,6 +1,9 @@
 # Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 # Builds and publishes a release when a version tag (v1.2.3) is pushed,
-# or when another workflow calls it (patch releases after dependency updates).
+# when another workflow calls it (patch releases after dependency updates),
+# or by hand: Actions, Release, Run workflow on main with the version. By
+# hand it creates the tag on main itself; with "dry run" it only builds and
+# keeps the files on the run for 14 days, nothing is published.
 # Assets: calendar-vX.Y.Z.zip, calendar-installer.php, SHA256SUMS.txt.
 name: Release
 
@@ -15,10 +18,15 @@ on:
         type: string
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to (re)build, like v1.2.3
+      version:
+        description: Version without v, like 1.2.3 (the tag is created on main when missing)
         required: true
         type: string
+      dry_run:
+        description: Dry run, build and check only, publish nothing
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -27,12 +35,29 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ inputs.tag || (inputs.version && format('v{0}', inputs.version)) || github.ref_name }}
+      BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
+      - name: Check the version
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $TAG"; exit 1; }'
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || inputs.tag || github.ref }}
           fetch-depth: 0
+      - name: Use the tag, create it on main when missing
+        if: env.BY_HAND == 'true'
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            git checkout -q "$TAG"
+          elif [ "$DRY_RUN" = "true" ]; then
+            echo "dry run: tag $TAG would be created on main $(git rev-parse --short HEAD)"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Calendar $TAG"
+            git push origin "$TAG"
+          fi
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -63,7 +88,17 @@ jobs:
             echo "- New installation on shared hosting: upload \`calendar-installer.php\` into your web root and open it in the browser (see README)."
             echo "- Existing installation: Administration, System, Update (checks \`SHA256SUMS.txt\` itself)."
           } >> notes.md
+      - name: Keep the files of a dry run
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ env.TAG }}-dry-run
+          path: |
+            dist/*
+            notes.md
+          retention-days: 14
       - name: Publish
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
