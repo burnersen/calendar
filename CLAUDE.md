@@ -5,7 +5,8 @@ Applies to every AI that works with this repo (`AGENTS.md` points here).
 - Talk to the owner in German, casual. Code, comments, commits, docs: English.
   The user interface is German and English: every new text needs a key in
   both `src/Lang/de.php` and `src/Lang/en.php` (`TranslationsTest` checks it).
-- Never commit secrets, `config/config.php`, `data/`, `build/`, `dist/`.
+- Never commit secrets, `config/config.php`, anything in `data/` besides its
+  `.htaccess` and `index.html`, `build/`, `dist/`.
 - PHP 8.2+, `declare(strict_types=1)`, AGPL header on every file, PSR-4
   `Calendar\` in `src/`. Front end: vanilla ES modules in `public/assets/js`,
   no build step, no inline scripts (strict CSP). Build DOM with `h()` and
