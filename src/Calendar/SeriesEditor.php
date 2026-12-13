@@ -239,7 +239,9 @@ final class SeriesEditor
     {
         $out = [];
         foreach ($master->select('EXDATE') as $prop) {
-            /** @var DateTimeProp $prop */
+            if (!$prop instanceof DateTimeProp) {
+                continue;
+            }
             foreach ($prop->getDateTimes($this->userTz) as $d) {
                 $d = \DateTimeImmutable::createFromInterface($d)->setTimezone($this->userTz);
                 if ($d >= $from) {
@@ -359,7 +361,9 @@ final class SeriesEditor
         }
         // COUNT also counts occurrences removed by EXDATE, the iterator skips them.
         foreach ($master->select('EXDATE') as $prop) {
-            /** @var DateTimeProp $prop */
+            if (!$prop instanceof DateTimeProp) {
+                continue;
+            }
             foreach ($prop->getDateTimes($this->userTz) as $d) {
                 if ($d < $from) {
                     $before++;
