@@ -233,7 +233,8 @@ details[open] > summary { margin-bottom: 10px; }
 .detail-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .detail-value .cal-dot { margin-right: 8px; vertical-align: -1px; }
 .detail-notes { white-space: pre-wrap; color: var(--ink-2); }
-.detail-map { font-size: 13px; }
+.detail-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.detail-map { font-size: 13.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); text-decoration: none; }
 .detail-people { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
 .detail-ro { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
 

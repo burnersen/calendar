@@ -1,8 +1,8 @@
 // Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
 // Agenda: a list grouped by day, with holidays and birthdays in between,
 // that scrolls without end into the future and the past, month after
-// month, loading as it goes. The month at the top is the one in the title;
-// a sideways swipe goes a month on.
+// month, loading as it goes. The month at the top is the one in the title.
+// A swipe to the left on an event deletes it (after asking).
 
 import { h, icon, fill, isPhone, reducedMotion, afterScrollSettles } from '../core/dom.js';
 import { t, fdate, ftime, monthName } from '../core/i18n.js';
@@ -11,6 +11,7 @@ import * as D from '../core/dates.js';
 import * as events from '../data/events.js';
 import * as extras from '../data/extras.js';
 import { dayInfo } from '../data/extras.js';
+import { swipeRow } from '../ui/swipedelete.js';
 import { eventTitle, paint, eventClasses, markers, schoolStart } from './common.js';
 
 const EDGE = 1800; // px before the end of the list where the next month loads
@@ -37,7 +38,7 @@ function renderAgenda(ctx) {
   let selected = ctx.date;
   // The list scrolls by itself; no [data-scroll], so a swipe's neighbour
   // pages keep their own place instead of copying this one.
-  const root = h('div.ag.ag--endless', { dataset: { ownScroll: '1', layout: isPhone() ? 'phone' : 'wide' } });
+  const root = h('div.ag.ag--endless', { dataset: { ownScroll: '1', ownSwipe: '1', layout: isPhone() ? 'phone' : 'wide' } });
 
   let listFrom = D.addMonths(D.startOfMonth(selected), -1);
   let listTo = D.addMonths(D.startOfMonth(selected), 2);
@@ -248,7 +249,7 @@ function daySection(key, evs, info, school, todayKey) {
       h('span.agenda-time', time),
       h('span.agenda-dot'),
       h('span.agenda-text', h('span.agenda-title', eventTitle(ev), markers(ev)), ev.location ? h('span.agenda-loc', ev.location) : null));
-    list.append(paint(el, ev));
+    list.append(swipeRow(paint(el, ev), ev));
   }
   day.append(list);
   return day;

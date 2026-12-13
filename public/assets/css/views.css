@@ -311,3 +311,13 @@ button.ag-empty span { display: inline-flex; color: var(--ink-3); }
 .pm-item.is-cancelled .pm-item-title { text-decoration: line-through; opacity: .7; }
 .pm-empty { display: flex; justify-content: space-between; align-items: center; border: 0; background: transparent; padding: 0; color: var(--ink-3); font-family: var(--hand); font-size: 19px; text-align: left; }
 .pm-empty .icon { width: 18px; height: 18px; }
+
+/* Swipe left to delete (lists) */
+.swipe-row { position: relative; border-radius: var(--r); overflow: hidden; }
+.pm-pills .swipe-row { display: inline-flex; max-width: 100%; border-radius: 8px; }
+.swipe-row > :not(.swipe-del) { position: relative; z-index: 1; will-change: transform; }
+.swipe-row.is-swiping > .pm-item, .swipe-row.is-swiping > .agenda-item { background-color: var(--paper); }
+.swipe-del { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 16px; background: #d64541; color: #fff; font-size: 14px; font-weight: 650; opacity: var(--reveal, 0); }
+.swipe-del .icon { width: 18px; height: 18px; transition: transform .15s var(--ease); }
+.swipe-row.is-armed .swipe-del { background: #c0262a; }
+.swipe-row.is-armed .swipe-del .icon { transform: scale(1.2); }

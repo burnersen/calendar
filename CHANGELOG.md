@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.13] - 2026-12-13
+
+### Changed
+- Lists (under the phone month and the list view): swipe an event to the
+  left to delete it, after one question. The month changes only by swiping
+  the grid on top.
+- A place in an event offers Apple Maps, Google Maps and OpenStreetMap.
+
 ## [1.1.12] - 2026-12-13
 
 ### Changed

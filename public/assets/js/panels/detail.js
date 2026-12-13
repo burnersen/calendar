@@ -26,8 +26,13 @@ export function openDetail(ev) {
   body.append(head);
   if (ev.recurring) body.append(line('repeat', ruleText(ev.rrule) || t('rule.series'), ev.isException ? h('small.muted', ' · ' + t('rule.changed_occurrence')) : null));
   if (ev.location) {
-    body.append(line('pin', ev.location, ' ',
-      h('a.detail-map', { href: 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(ev.location), target: '_blank', rel: 'noopener noreferrer' }, t('event.map'))));
+    // Let the person pick the map: Apple Maps opens the app on Apple devices.
+    const q = encodeURIComponent(ev.location);
+    const map = (label, href) => h('a.detail-map', { href, target: '_blank', rel: 'noopener noreferrer' }, label);
+    body.append(line('pin', h('span', ev.location), h('span.detail-maps',
+      map(t('map.apple'), 'https://maps.apple.com/?q=' + q),
+      map(t('map.google'), 'https://www.google.com/maps/search/?api=1&query=' + q),
+      map(t('map.osm'), 'https://www.openstreetmap.org/search?query=' + q))));
   }
   if (ev.url) body.append(line('link', safeLink(ev.url)));
   if (ev.vacation) {

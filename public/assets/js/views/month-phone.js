@@ -19,6 +19,7 @@ import { dayInfo } from '../data/extras.js';
 import { syncNow } from '../data/sync.js';
 import { haptic } from '../core/haptics.js';
 import { pullIndicator, THRESHOLD } from '../ui/pull.js';
+import { swipeRow } from '../ui/swipedelete.js';
 import { decorateDay, eventTitle, paint, eventClasses, markers, schoolHint, schoolStart } from './common.js';
 
 const FOLD_KEY = 'cal.pm.folded';
@@ -242,7 +243,7 @@ export function renderPhoneMonth(ctx) {
   top.addEventListener('pointerup', (e) => endGesture(e));
   top.addEventListener('pointercancel', (e) => endGesture(e, true));
 
-  /** The grid follows a finger moving sideways (on the grid or in the list). */
+  /** The grid follows a finger moving sideways (only on the grid; in the list a sideways swipe deletes). */
   function dragX(dx) {
     track.style.setProperty('transform', `translate3d(${-width() + dx}px, 0, 0)`);
   }
@@ -467,37 +468,6 @@ export function renderPhoneMonth(ctx) {
     });
   }, { passive: true });
 
-  // A sideways swipe in the list moves the grid along with the finger too.
-  let lx = null;
-  list.addEventListener('touchstart', (e) => {
-    lx = e.touches.length === 1 && !document.documentElement.classList.contains('is-dragging')
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0, v: 0, lastX: e.touches[0].clientX, lastT: e.timeStamp } : null;
-  }, { passive: true });
-  list.addEventListener('touchmove', (e) => {
-    if (!lx) return;
-    const t1 = e.touches[0];
-    const mx = t1.clientX - lx.x;
-    const my = t1.clientY - lx.y;
-    if (!lx.axis) {
-      if (Math.hypot(mx, my) < 10) return;
-      lx.axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
-      if (lx.axis === 'y') { lx = null; return; }
-      settle();
-    }
-    e.preventDefault();
-    lx.v = (t1.clientX - lx.lastX) / Math.max(1, e.timeStamp - lx.lastT);
-    lx.lastX = t1.clientX;
-    lx.lastT = e.timeStamp;
-    lx.dx = mx;
-    dragX(mx);
-  }, { passive: false });
-  const listEnd = (cancelled) => {
-    if (lx?.axis === 'x') { swallowClick(); releaseX(lx.dx, lx.v, cancelled); }
-    lx = null;
-  };
-  list.addEventListener('touchend', () => listEnd(false));
-  list.addEventListener('touchcancel', () => listEnd(true));
-
   // ---- start
   setPanes(anchor, ctx.events);
   const ready = renderListInitial();
@@ -579,7 +549,7 @@ function daySection(key, evs, info, todayKey, school = '') {
     const spansDays = !ev.allDay && (ev.start.slice(0, 10) !== key || ev.end.slice(0, 10) !== key) && !(ev.start.slice(0, 10) === key || ev.end.slice(0, 10) === key);
     if (ev.allDay || spansDays) {
       const p = h('button.pm-pill.pm-pill--event', { type: 'button', class: eventClasses(ev), onclick: () => emit('event:open', { ev, anchor: p }) }, eventTitle(ev), markers(ev));
-      pills.append(paint(p, ev));
+      pills.append(swipeRow(paint(p, ev), ev));
     } else {
       timed.push(ev);
     }
@@ -596,7 +566,7 @@ function daySection(key, evs, info, todayKey, school = '') {
         h('span.pm-item-time', time),
         h('span.pm-item-title', eventTitle(ev), markers(ev)),
         ev.location ? h('span.pm-item-loc', ev.location) : null));
-    sec.append(paint(item, ev));
+    sec.append(swipeRow(paint(item, ev), ev));
   }
   if (!evs.length && !pills.childElementCount) {
     sec.append(h('button.pm-empty', { type: 'button', onclick: () => emit('event:new', { start: key, end: D.addDays(key, 1), allDay: true, askTime: true }) },
