@@ -281,6 +281,8 @@ export function renderPhoneMonth(ctx) {
   let listFrom = D.addMonths(D.startOfMonth(selected), -1);
   let listTo = D.addMonths(D.startOfMonth(selected), 2);
   const blocks = new Map(); // month start -> element
+  const drawn = new Map(); // month start -> events it was drawn with
+  let drawnToday = ctx.todayKey;
   let sections = []; // day sections in order, for fast lookups while scrolling
   let loadingUp = false;
   let loadingDown = false;
@@ -295,6 +297,7 @@ export function renderPhoneMonth(ctx) {
   }
 
   function monthBlock(m, evs) {
+    drawn.set(m, JSON.stringify(evs));
     const to = D.addMonths(m, 1);
     const block = h('div.pm-month', { dataset: { month: m } },
       h('div.pm-month-head', h('span', monthName(D.month(m))), ' ', h('span.pm-month-year', String(D.year(m)))));
@@ -381,8 +384,14 @@ export function renderPhoneMonth(ctx) {
   async function refreshList() {
     const ms = [...blocks.keys()].sort();
     const data = await Promise.all(ms.map(monthData));
+    // Only months whose events changed are drawn again (no jumps while scrolling).
+    const sigs = data.map((d) => JSON.stringify(d));
+    const todo = ms.filter((m, i) => drawn.get(m) !== sigs[i] || todayKey !== drawnToday);
+    drawnToday = todayKey;
+    if (!todo.length) return;
     keepPosition(() => {
       ms.forEach((m, i) => {
+        if (!todo.includes(m)) return;
         const b = monthBlock(m, data[i]);
         blocks.get(m)?.replaceWith(b);
         blocks.set(m, b);

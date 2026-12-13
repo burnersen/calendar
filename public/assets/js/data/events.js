@@ -11,7 +11,12 @@ import { addMonths, startOfMonth, eventDays } from '../core/dates.js';
 import { isVisible } from './calendars.js';
 import { overlay } from './queue.js';
 
-const FRESH_MS = 60000;
+// The regular sync keeps the shown months fresh; older loaded ones are
+// checked again only after a while (else scrolling triggers reloads).
+const FRESH_MS = 5 * 60000;
+
+/** What counts as a change: the events themselves, not how a request sliced them. */
+const sigOf = (evs) => evs.map((e) => JSON.stringify(e)).sort().join('\n');
 const months = new Map(); // "2026-03" -> {events, at}
 const inflight = new Map();
 let lastErrors = [];
@@ -32,7 +37,7 @@ async function fetchMonth(mk, force = false) {
   const p = (async () => {
     try {
       const r = await api.get('events', { from, to, force: force ? 1 : '' });
-      const sig = JSON.stringify(r.events);
+      const sig = sigOf(r.events);
       const entry = { events: r.events, at: Date.now(), sig, changed: months.get(mk)?.sig !== sig };
       months.set(mk, entry);
       setOnline(true);
@@ -91,7 +96,7 @@ export async function range(from, to) {
     // Offline copy first, so the screen fills instantly.
     await Promise.all(missing.map(async (mk) => {
       const cached = await store.get('ev:' + mk);
-      if (cached && !months.has(mk)) months.set(mk, { events: cached, at: 0, stale: true, sig: JSON.stringify(cached) });
+      if (cached && !months.has(mk)) months.set(mk, { events: cached, at: 0, stale: true, sig: sigOf(cached) });
     }));
     const stillMissing = mks.filter((mk) => !months.has(mk));
     if (stillMissing.length) {
@@ -136,7 +141,7 @@ async function fetchSpan(from, to) {
   let changed = false;
   for (const [mk, evs] of by) {
     if (inflight.has(mk)) continue;
-    const sig = JSON.stringify(evs);
+    const sig = sigOf(evs);
     if (months.has(mk) && months.get(mk).sig !== sig) changed = true;
     months.set(mk, { events: evs, at: now, sig, changed: false });
     store.put('ev:' + mk, evs);

@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.14] - 2026-12-13
+
+### Fixed
+- Scrolling the lists no longer reloads and redraws loaded months over and
+  over: months count as changed only when their events changed, only those
+  are drawn again, and older months are checked again after 5 minutes.
+
 ## [1.1.13] - 2026-12-13
 
 ### Changed
