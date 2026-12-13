@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-13
+
+### Fixed
+- The single file installer no longer stops with "already unpacked" when only
+  leftovers of an earlier try lie in the web folder (an `index.php` without
+  the program); it installs over them.
+- The page "program files not found" now says what to do, in English and
+  German.
+
 ## [1.0.2] - 2026-12-13
 
 ### Fixed

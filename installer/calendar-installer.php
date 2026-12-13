@@ -51,7 +51,7 @@ if (str_starts_with(CAL_VERSION, '__')) {
     cal_page($t('title'), '<p class="notice notice--error">' . cal_e($t('not_built')) . '</p>', $lang);
     exit;
 }
-if (is_file(__DIR__ . '/index.php') && is_file(__DIR__ . '/app-root.php')) {
+if (is_file(__DIR__ . '/index.php') && is_file(__DIR__ . '/app-root.php') && cal_app_found()) {
     cal_page($t('title'), '<p class="notice">' . cal_e($t('already')) . '</p><p><a class="btn btn--primary" href="install.php">' . cal_e($t('continue')) . '</a></p>', $lang);
     exit;
 }
@@ -117,6 +117,28 @@ function cal_token(): string
     }
     $raw = (string) @file_get_contents(CAL_TOKEN_FILE);
     return preg_match('/^([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/m', $raw, $m) ? $m[1] : '';
+}
+
+/**
+ * True when the public files left here find their program, like app-root.php
+ * does. Leftovers of an earlier try (index.php without the program) do not
+ * count as installed, so the installer simply runs again over them.
+ */
+function cal_app_found(): bool
+{
+    $candidates = [dirname(__DIR__), dirname(__DIR__) . '/calendar-app', __DIR__ . '/calendar-app'];
+    if (is_file(__DIR__ . '/app-root.local.php')) {
+        $local = @include __DIR__ . '/app-root.local.php';
+        if (is_string($local)) {
+            array_unshift($candidates, $local);
+        }
+    }
+    foreach ($candidates as $c) {
+        if (@is_file($c . '/vendor/autoload.php') && @is_dir($c . '/src')) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** One level above the web root when PHP may write there, else a locked folder inside it. */

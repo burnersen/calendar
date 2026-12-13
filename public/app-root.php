@@ -23,5 +23,10 @@ foreach ($candidates as $c) {
 }
 http_response_code(500);
 header('Content-Type: text/plain; charset=utf-8');
-echo "Calendar: the program files (src, vendor) were not found. See README, section Installation.\n";
+echo "Calendar: the program files (src, vendor) were not found next to this web folder.\n\n"
+    . "Either point the document root of the domain to the folder public inside the unpacked ZIP,\n"
+    . "or empty this web folder and run calendar-installer.php of the latest release in it.\n\n"
+    . "Die Programmdateien (src, vendor) wurden nicht gefunden. Entweder das Dokumentenverzeichnis\n"
+    . "der Domain auf den Ordner public im entpackten ZIP stellen, oder diesen Webordner leeren\n"
+    . "und darin calendar-installer.php der neuesten Version aufrufen.\n";
 exit;
