@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.15] - 2026-12-13
+
+### Fixed
+- Scrolling back in the lists no longer races through years on iPhones: the
+  lists start a year back, add six months above at a time and only once the
+  list stands still (Safari ignores position fixes while it glides).
+- No pull-to-refresh sign in the list view while scrolling up.
+
 ## [1.1.14] - 2026-12-13
 
 ### Fixed

@@ -38,9 +38,10 @@ function renderAgenda(ctx) {
   let selected = ctx.date;
   // The list scrolls by itself; no [data-scroll], so a swipe's neighbour
   // pages keep their own place instead of copying this one.
-  const root = h('div.ag.ag--endless', { dataset: { ownScroll: '1', ownSwipe: '1', layout: isPhone() ? 'phone' : 'wide' } });
+  const root = h('div.ag.ag--endless', { dataset: { ownScroll: '1', ownSwipe: '1', ownPull: '1', layout: isPhone() ? 'phone' : 'wide' } });
 
-  let listFrom = D.addMonths(D.startOfMonth(selected), -1);
+  // A year back from the start, so scrolling up rarely has to add above.
+  let listFrom = D.addMonths(D.startOfMonth(selected), -12);
   let listTo = D.addMonths(D.startOfMonth(selected), 2);
   const blocks = new Map(); // month start -> element
   const drawn = new Map(); // month start -> events it was drawn with
@@ -127,14 +128,17 @@ function renderAgenda(ctx) {
     indexSections();
   }
 
-  async function prependMonth() {
+  /** Adds n months above, in one go (one position fix instead of n). */
+  async function prependMonth(n = 1) {
     if (loadingUp) return;
     loadingUp = true;
     try {
-      const m = D.addMonths(listFrom, -1);
-      const b = monthBlock(m, await monthData(m));
-      keepPosition(() => { root.prepend(b); blocks.set(m, b); });
-      listFrom = m;
+      const ms = [];
+      for (let i = n; i >= 1; i--) ms.push(D.addMonths(listFrom, -i));
+      const data = await Promise.all(ms.map(monthData));
+      const bs = ms.map((m, i) => monthBlock(m, data[i]));
+      keepPosition(() => { root.prepend(...bs); ms.forEach((m, i) => blocks.set(m, bs[i])); });
+      listFrom = ms[0];
     } finally {
       loadingUp = false;
     }
@@ -196,13 +200,17 @@ function renderAgenda(ctx) {
   }
 
   let frame = 0;
+  let upTimer = 0;
   root.addEventListener('scroll', () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       // Not while a jump scrolls: loading moves the content under it.
       if (syncing) return;
-      if (root.scrollTop < EDGE) prependMonth();
+      // Above only once the list stands still: iPhones ignore position
+      // fixes while the list still glides, and it would race off by years.
+      clearTimeout(upTimer);
+      if (root.scrollTop < EDGE) upTimer = setTimeout(() => { if (root.scrollTop < EDGE) afterScrollSettles(root, () => prependMonth(6)); }, 120);
       if (root.scrollHeight - root.scrollTop - root.clientHeight < EDGE) appendMonth();
       const key = sectionAtTop()?.dataset.day;
       if (key && key !== selected && root.classList.contains('view') && !root.classList.contains('is-neighbour')) {

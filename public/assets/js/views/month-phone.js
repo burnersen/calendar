@@ -278,7 +278,8 @@ export function renderPhoneMonth(ctx) {
   }
 
   // ---- the endless list
-  let listFrom = D.addMonths(D.startOfMonth(selected), -1);
+  // A year back from the start, so scrolling up rarely has to add above.
+  let listFrom = D.addMonths(D.startOfMonth(selected), -12);
   let listTo = D.addMonths(D.startOfMonth(selected), 2);
   const blocks = new Map(); // month start -> element
   const drawn = new Map(); // month start -> events it was drawn with
@@ -347,14 +348,17 @@ export function renderPhoneMonth(ctx) {
     indexSections();
   }
 
-  async function prependMonth() {
+  /** Adds n months above, in one go (one position fix instead of n). */
+  async function prependMonth(n = 1) {
     if (loadingUp) return;
     loadingUp = true;
     try {
-      const m = D.addMonths(listFrom, -1);
-      const b = monthBlock(m, await monthData(m));
-      keepPosition(() => { list.prepend(b); blocks.set(m, b); });
-      listFrom = m;
+      const ms = [];
+      for (let i = n; i >= 1; i--) ms.push(D.addMonths(listFrom, -i));
+      const data = await Promise.all(ms.map(monthData));
+      const bs = ms.map((m, i) => monthBlock(m, data[i]));
+      keepPosition(() => { list.prepend(...bs); ms.forEach((m, i) => blocks.set(m, bs[i])); });
+      listFrom = ms[0];
     } finally {
       loadingUp = false;
     }
@@ -458,13 +462,17 @@ export function renderPhoneMonth(ctx) {
 
   // While scrolling, the day at the top is the selected one.
   let frame = 0;
+  let upTimer = 0;
   list.addEventListener('scroll', () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       // Not while a jump scrolls: loading moves the content under it.
       if (syncing) return;
-      if (list.scrollTop < EDGE) prependMonth();
+      // Above only once the list stands still: iPhones ignore position
+      // fixes while the list still glides, and it would race off by years.
+      clearTimeout(upTimer);
+      if (list.scrollTop < EDGE) upTimer = setTimeout(() => { if (list.scrollTop < EDGE) afterScrollSettles(list, () => prependMonth(6)); }, 120);
       if (list.scrollHeight - list.scrollTop - list.clientHeight < EDGE) appendMonth();
       const sec = sectionAtTop();
       const key = sec?.dataset.day;
