@@ -20,7 +20,11 @@ use Calendar\Dav\HttpClient;
  *   2. download calendar-vX.Y.Z.zip and SHA256SUMS.txt from that release,
  *   3. compare the checksum, refuse on any difference,
  *   4. back up the program files to data/backups/ (config/ and data/ are never touched),
- *   5. unpack over the program folders, file by file, through temporary names.
+ *   5. unpack over the program folders, file by file, through temporary names,
+ *   6. check the result; on any failure put the backup back (rollback).
+ * After that a marker (data/update-pending.json) stays until a request ran
+ * fine with the new version; public/index.php rolls back from the backup
+ * if the new version dies with a fatal error before that.
  * GitHub's download servers are on a fixed allow list.
  */
 final class Updater
@@ -90,12 +94,51 @@ final class Updater
         @mkdir(dirname($tmp), 0700, true);
         file_put_contents($tmp, $zip);
         try {
-            Backup::programFiles($this->root, $this->publicDir);
-            self::unpack($tmp, $this->root, $this->publicDir);
+            $backup = Backup::programFiles($this->root, $this->publicDir);
+            try {
+                self::unpack($tmp, $this->root, $this->publicDir);
+                $this->verify($info['latest']);
+            } catch (\Throwable $e) {
+                self::unpack($backup, $this->root, $this->publicDir);
+                throw new \RuntimeException('update failed and was rolled back: ' . $e->getMessage(), 0, $e);
+            }
         } finally {
             @unlink($tmp);
         }
+        self::markPending($this->root, $backup, $info['current'], $info['latest']);
         return $info['latest'];
+    }
+
+    /** The files of the new version are really there and say the right version. */
+    private function verify(string $version): void
+    {
+        $v = (string) @file_get_contents($this->root . '/src/Core/Version.php');
+        if (!str_contains($v, "'" . $version . "'")) {
+            throw new \RuntimeException('version file does not match');
+        }
+        $public = $this->publicDir ?? $this->root . '/public';
+        foreach ([$this->root . '/vendor/autoload.php', $this->root . '/src/Web/Kernel.php', $public . '/index.php'] as $f) {
+            if (!is_file($f) || filesize($f) === 0) {
+                throw new \RuntimeException('missing ' . basename($f));
+            }
+        }
+    }
+
+    public const PENDING = 'update-pending.json';
+
+    /** Notes the backup to go back to, until the new version has run once (see public/index.php). */
+    public static function markPending(string $root, string $backup, string $from, string $to): void
+    {
+        @file_put_contents($root . '/data/' . self::PENDING, (string) json_encode(['backup' => basename($backup), 'from' => $from, 'to' => $to, 'at' => time()]), LOCK_EX);
+    }
+
+    /** The new version answered a request without dying: forget the marker. */
+    public static function confirmRunning(string $root): void
+    {
+        $f = $root . '/data/' . self::PENDING;
+        if (is_file($f)) {
+            @unlink($f);
+        }
     }
 
     private function download(string $url, int $limit): string

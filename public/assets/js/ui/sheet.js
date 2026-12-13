@@ -5,6 +5,7 @@
 
 import { h, icon, isPhone, reducedMotion, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
+import { haptic } from '../core/haptics.js';
 
 /**
  * openSheet({ title, body, actions, size: 'normal'|'wide'|'full', onClose, className })
@@ -15,7 +16,7 @@ export function openSheet({ title = '', body = null, actions = [], size = 'norma
   const titleEl = h('h2.sheet-title', { id: 'sheet-t-' + Math.random().toString(36).slice(2) }, title);
   const content = h('div.sheet-body', body);
   const foot = h('div.sheet-actions');
-  const dlg = h('dialog.sheet', { class: ['sheet--' + size, className], 'aria-labelledby': titleEl.id },
+  const dlg = h('dialog.sheet', { class: ['sheet--' + size, className], 'aria-labelledby': titleEl.id, tabindex: '-1' },
     h('div.sheet-handle', { 'aria-hidden': 'true' }, h('span')),
     h('header.sheet-head', titleEl,
       dismissable ? h('button.icon-btn.sheet-close', { type: 'button', 'aria-label': t('common.close'), onclick: () => close() }, icon('x')) : null),
@@ -66,44 +67,85 @@ export function openSheet({ title = '', body = null, actions = [], size = 'norma
   enableDragToClose(dlg, () => dismissable && close());
   document.body.append(dlg);
   dlg.showModal();
-  // Focus the first field, not the close button.
+  // Focus the first field (on phones the sheet itself, so no keyboard pops
+  // up and no focus ring sits on the close button).
   const first = content.querySelector('input:not([type=hidden]):not([disabled]), select, textarea');
   if (first && !isPhone()) first.focus({ preventScroll: true });
+  else dlg.focus({ preventScroll: true });
   return api;
 }
 
+/**
+ * Phones: pull the sheet down to close it, at the handle, the title, or
+ * anywhere in the content while that is scrolled to the top.
+ */
 function enableDragToClose(dlg, close) {
   const handle = dlg.querySelector('.sheet-handle');
   const head = dlg.querySelector('.sheet-head');
+  const body = dlg.querySelector('.sheet-body');
   let startY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let speed = 0;
   let dy = 0;
   let dragging = false;
-  const down = (e) => {
-    if (!isPhone() || e.target.closest('button')) return;
+  const begin = (y) => {
     dragging = true;
-    startY = e.clientY;
+    startY = y;
+    lastY = y;
+    lastT = performance.now();
+    speed = 0;
     dy = 0;
     dlg.classList.add('is-dragging');
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const move = (e) => {
-    if (!dragging) return;
-    dy = Math.max(0, e.clientY - startY);
+  const follow = (y) => {
+    const now = performance.now();
+    speed = (y - lastY) / Math.max(1, now - lastT);
+    lastY = y;
+    lastT = now;
+    dy = Math.max(0, y - startY);
     dlg.style.setProperty('transform', `translateY(${dy}px)`);
   };
-  const up = () => {
+  const end = () => {
     if (!dragging) return;
     dragging = false;
     dlg.classList.remove('is-dragging');
+    if (dy > 110 || (dy > 30 && speed > 0.6)) {
+      haptic('light');
+      close(); // the closing animation starts where the finger left it
+      return;
+    }
     dlg.style.removeProperty('transform');
-    if (dy > 90) close();
   };
+  const down = (e) => {
+    if (!isPhone() || e.target.closest('button, input, select, textarea, a')) return;
+    begin(e.clientY);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => { if (dragging) follow(e.clientY); };
   for (const el of [handle, head]) {
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
   }
+  // In the content: only when it is at the top and the finger moves down.
+  let y0 = null;
+  body.addEventListener('touchstart', (e) => {
+    y0 = isPhone() && e.touches.length === 1 && body.scrollTop <= 0 ? e.touches[0].clientY : null;
+  }, { passive: true });
+  body.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    const y = e.touches[0].clientY;
+    if (!dragging) {
+      if (y - y0 < 8 || body.scrollTop > 0 || e.target.closest('.tabs, input[type=range]')) { if (y < y0) y0 = null; return; }
+      begin(y);
+    }
+    e.preventDefault();
+    follow(y);
+  }, { passive: false });
+  body.addEventListener('touchend', () => { y0 = null; end(); });
+  body.addEventListener('touchcancel', () => { y0 = null; end(); });
 }
 
 /** Yes / no question. Resolves true or false. */

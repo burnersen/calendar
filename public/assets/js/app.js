@@ -18,6 +18,9 @@ import { resolveConflict } from './panels/conflict.js';
 import { openEditor } from './panels/editor.js';
 import { toast, toastError } from './ui/toast.js';
 import { confirmSheet } from './ui/sheet.js';
+import { startPolling, syncNow } from './data/sync.js';
+import { haptic } from './core/haptics.js';
+import { openMenu } from './ui/popmenu.js';
 
 const boot = JSON.parse($('#boot')?.textContent || '{}');
 
@@ -74,13 +77,14 @@ async function start() {
   wireShell();
   cal.init();
   cal.renderCalendarList();
-  const fromHash = cal.readHash();
-  cal.show(fromHash?.view || state.prefs.default_view || 'week', fromHash?.date || todayKey(), 0);
+  // Every start begins today, in the preferred view (an old date in the address is ignored).
+  cal.show(state.prefs.default_view || 'month', todayKey(), 0);
   document.body.classList.add('is-ready');
 
   openPageFromHash();
   window.addEventListener('hashchange', openPageFromHash);
   registerServiceWorker();
+  startPolling();
   if (state.online) queue.flush();
   birthdayNotice();
 }
@@ -99,12 +103,20 @@ function wireShell() {
   $('#nav-admin').hidden = !state.user.admin;
   const shell = $('.app-shell');
   const closeSide = () => shell.classList.remove('side-open');
-  $('#menu-btn').addEventListener('click', () => shell.classList.toggle('side-open'));
+  $('#menu-btn').addEventListener('click', (e) => {
+    if (matchMedia('(max-width: 699px)').matches) mainMenu(e.currentTarget, shell);
+    else shell.classList.toggle('side-open');
+  });
   $('#side-scrim').addEventListener('click', closeSide);
   for (const b of document.querySelectorAll('.sidebar [data-page], .sidebar [data-nav], .sidebar .mm-day')) b.addEventListener('click', closeSide);
   on('nav:go', () => { if (matchMedia('(max-width: 1099px)').matches) closeSide(); });
 
   for (const b of document.querySelectorAll('[data-action="new"]')) b.addEventListener('click', () => openEditor({}));
+  // A light tick for the controls of the frame.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.tab-btn, .fab, .view-btn, .menu-btn, .today-btn, .side-link, .tab, .segment, .switch');
+    if (b) haptic(b.classList.contains('fab') ? 'medium' : 'light');
+  });
   for (const b of document.querySelectorAll('[data-action="search"]')) b.addEventListener('click', () => emit('search:open'));
   for (const b of document.querySelectorAll('[data-page]')) b.addEventListener('click', () => openPage(b.dataset.page));
   $('#logout-btn').addEventListener('click', logout);
@@ -125,6 +137,22 @@ function wireShell() {
   window.addEventListener('offline', () => setOnline(false));
   setInterval(() => { if (queue.count()) queue.flush(); }, 30000);
   renderBanner();
+}
+
+/** Phones: the menu button opens a small menu instead of the side bar. */
+function mainMenu(anchor, shell) {
+  const view = (v) => ({ label: t('view.' + v), icon: v, checked: state.view === v, run: () => emit('nav:go', { view: v }) });
+  openMenu(anchor, [
+    view('day'), view('week'), view('month'), view('year'), view('agenda'),
+    'sep',
+    { label: t('nav.calendars'), icon: 'calendar', run: () => shell.classList.add('side-open') },
+    { label: t('vacation.title'), icon: 'sun', run: () => openPage('vacation') },
+    { label: t('search.title'), icon: 'search', run: () => emit('search:open') },
+    'sep',
+    { label: t('settings.title'), icon: 'settings', run: () => openPage('settings') },
+    state.user.admin ? { label: t('admin.title'), icon: 'shield', run: () => openPage('admin') } : null,
+    { label: t('nav.logout'), icon: 'logout', run: logout },
+  ], { label: t('nav.menu') });
 }
 
 function renderBanner() {
@@ -151,9 +179,7 @@ async function manualRefresh(e) {
   const btn = e.currentTarget;
   btn.classList.add('is-spinning');
   try {
-    events.invalidate();
-    await Promise.all([calendars.load(), events.reload(state.range?.from, state.range?.to, true)]);
-    extras.invalidate();
+    await syncNow({ full: true });
   } catch (err) {
     toastError(err.message);
   } finally {
@@ -202,22 +228,34 @@ function birthdayNotice() {
   }).catch(() => null);
 }
 
+/**
+ * Service worker, and updates of the app itself: the server installs new
+ * versions on its own, the new service worker then takes over by itself
+ * as soon as nothing is open (no sheet, nothing waiting to be saved), and
+ * the page reloads in place.
+ */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register(api.baseUrl() + 'sw.js', { scope: api.baseUrl() }).then((reg) => {
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => {
-        if (w.state === 'installed' && navigator.serviceWorker.controller) {
-          toast(t('app.update_ready'), { timeout: 0, action: { label: t('app.reload'), run: () => { w.postMessage('skipWaiting'); } } });
-        }
-      });
-    });
-  }).catch(() => null);
-  // Reload only when an update takes over, not on the very first install.
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.register(api.baseUrl() + 'sw.js', { scope: api.baseUrl() }).then((reg) => {
+    const activate = (w) => {
+      const busy = () => document.querySelector('dialog[open]') || queue.count() > 0 || document.documentElement.classList.contains('is-dragging');
+      const tryNow = () => {
+        if (busy()) { setTimeout(tryNow, 4000); return; }
+        w.postMessage('skipWaiting');
+      };
+      tryNow();
+    };
+    const watch = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) activate(w); });
+    if (reg.waiting && navigator.serviceWorker.controller) activate(reg.waiting);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    // Look for a new version now and then, and whenever the app comes back.
+    const check = () => { if (document.visibilityState === 'visible') reg.update().catch(() => null); };
+    setInterval(check, 5 * 60000);
+    document.addEventListener('visibilitychange', check);
+  }).catch(() => null);
 }
 
 start().catch((e) => {

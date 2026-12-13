@@ -77,6 +77,8 @@ final class Config
             'updates' => [
                 'check' => true,
                 'install_from_app' => true,
+                'auto' => true,
+                'auto_interval' => 300,
                 'repository' => 'burnersen/calendar',
             ],
             'debug' => false,

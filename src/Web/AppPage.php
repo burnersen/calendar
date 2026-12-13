@@ -36,6 +36,7 @@ final class AppPage
         return Response::html(View::render('app', [
             'boot' => $boot,
             'theme' => (string) $prefs['theme'],
+            'design' => (string) $prefs['design'],
         ]));
     }
 }

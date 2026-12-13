@@ -38,17 +38,28 @@ export async function savePrefs(changes) {
   return r.prefs;
 }
 
+export const DESIGNS = ['papier', 'klar', 'wald', 'mitternacht'];
+
+/** Applies design (papier, klar, ...) and mode (auto, light, dark); see js/boot.js. */
 export function applyTheme() {
   const theme = state.prefs.theme || 'auto';
+  const design = DESIGNS.includes(state.prefs.design) ? state.prefs.design : 'papier';
   const root = document.documentElement;
   root.classList.remove('theme-auto', 'theme-light', 'theme-dark');
   root.classList.add('theme-' + theme);
-  try { localStorage.setItem('cal.theme', theme); } catch { /* private mode */ }
-  const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  root.dataset.design = design;
+  try {
+    localStorage.setItem('cal.theme', theme);
+    localStorage.setItem('cal.design', design);
+  } catch { /* private mode */ }
+  if (window.calApplyDark) window.calApplyDark();
+  else root.classList.toggle('is-dark', theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
+  // The browser bar takes the colour of the desk.
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim() || '#efe8dc';
   for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.remove();
   const meta = document.createElement('meta');
   meta.name = 'theme-color';
-  meta.content = dark ? '#1b1815' : '#f6f1e8';
+  meta.content = bg;
   document.head.append(meta);
 }
 

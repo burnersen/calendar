@@ -32,7 +32,8 @@ async function fetchMonth(mk, force = false) {
   const p = (async () => {
     try {
       const r = await api.get('events', { from, to, force: force ? 1 : '' });
-      const entry = { events: r.events, at: Date.now() };
+      const sig = JSON.stringify(r.events);
+      const entry = { events: r.events, at: Date.now(), sig, changed: months.get(mk)?.sig !== sig };
       months.set(mk, entry);
       setOnline(true);
       noteErrors(r.errors || []);
@@ -90,7 +91,7 @@ export async function range(from, to) {
     // Offline copy first, so the screen fills instantly.
     await Promise.all(missing.map(async (mk) => {
       const cached = await store.get('ev:' + mk);
-      if (cached && !months.has(mk)) months.set(mk, { events: cached, at: 0, stale: true });
+      if (cached && !months.has(mk)) months.set(mk, { events: cached, at: 0, stale: true, sig: JSON.stringify(cached) });
     }));
     const stillMissing = mks.filter((mk) => !months.has(mk));
     await Promise.all(stillMissing.map((mk) => fetchMonth(mk).catch((e) => { emit('events:failed', e); })));
@@ -98,18 +99,24 @@ export async function range(from, to) {
   const stale = mks.filter((mk) => months.has(mk) && Date.now() - months.get(mk).at > FRESH_MS && !inflight.has(mk));
   if (stale.length) {
     Promise.all(stale.map((mk) => fetchMonth(mk).catch(() => null))).then((rs) => {
-      if (rs.some((r) => r && !r.offline)) emit('events:changed');
+      if (rs.some((r) => r && !r.offline && r.changed)) emit('events:changed');
     });
   }
   return collect(mks, from, to);
 }
 
-/** Reloads months (after a change, or "refresh" by the user). */
-export async function reload(from, to, force = false) {
+/**
+ * Reloads months (after a change, "refresh" by the user, or the regular
+ * sync). With onlyIfChanged the views redraw only when something changed.
+ */
+export async function reload(from, to, force = false, { onlyIfChanged = false } = {}) {
   const mks = from ? monthsOf(from, to) : [...months.keys()];
-  await Promise.all(mks.map((mk) => fetchMonth(mk, force).catch(() => null)));
-  emit('events:changed');
+  const rs = await Promise.all(mks.map((mk) => fetchMonth(mk, force).catch(() => null)));
+  if (!onlyIfChanged || rs.some((r) => r && !r.offline && r.changed)) emit('events:changed');
 }
+
+/** Month keys loaded so far ("2026-03", ...). */
+export const loadedMonths = () => [...months.keys()];
 
 /** Forgets loaded months, so the next view loads them again. */
 export function invalidate(from = null, to = null) {

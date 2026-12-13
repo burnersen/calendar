@@ -32,6 +32,9 @@ final class Settings
         'school_holidays' => '1',
         'cron_last_run' => '0',
         'update_check' => '1',
+        'auto_update' => '1',             // install new releases on their own (see AutoUpdate)
+        'update_last_check' => '0',
+        'update_last' => '',              // JSON: last automatic update
     ];
 
     public function __construct(private readonly Db $db, private readonly ?KeyManager $keys = null)

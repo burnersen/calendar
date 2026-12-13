@@ -3,7 +3,8 @@
 
 import { h, fill } from '../core/dom.js';
 import { t } from '../core/i18n.js';
-import { state, savePrefs } from '../core/state.js';
+import { state, savePrefs, DESIGNS } from '../core/state.js';
+import { haptic } from '../core/haptics.js';
 import { section, row, select, toggle, segmented, input } from '../ui/form.js';
 import { toast, toastError } from '../ui/toast.js';
 import { writable } from '../data/calendars.js';
@@ -80,8 +81,10 @@ export function renderDisplay(host) {
 
   fill(host,
     section(t('settings.section.look'),
+      designPicker(p.design || 'papier'),
       row(t('settings.theme'), theme),
-      flag('page_flip', t('settings.page_flip'), t('settings.page_flip_hint'))),
+      flag('page_flip', t('settings.page_flip'), t('settings.page_flip_hint')),
+      flag('haptics', t('settings.haptics'), t('settings.haptics_hint'))),
     section(t('settings.section.days'),
       flag('show_holidays', t('settings.show_holidays')),
       flag('show_bridge_days', t('settings.show_bridge_days'), t('settings.show_bridge_days_hint')),
@@ -89,4 +92,22 @@ export function renderDisplay(host) {
       flag('show_birthdays', t('settings.show_birthdays'), t('settings.show_birthdays_hint')),
       row(t('settings.birthday_notice'), notice)),
     h('p.muted.small', t('settings.saved_everywhere')));
+}
+
+/** Four cards with a small preview of each design. */
+function designPicker(current) {
+  const wrap = h('div.designs', { role: 'radiogroup', 'aria-label': t('settings.design') });
+  for (const id of DESIGNS) {
+    const card = h('button.design-card', { type: 'button', role: 'radio', 'aria-checked': String(id === current), dataset: { preview: id } },
+      h('span.design-preview', { 'aria-hidden': 'true' },
+        h('span.dp-bar'), h('span.dp-line'), h('span.dp-line.dp-line--short'), h('span.dp-dot')),
+      h('span.design-name', t('design.' + id)));
+    card.addEventListener('click', () => {
+      for (const c of wrap.children) c.setAttribute('aria-checked', String(c === card));
+      haptic('select');
+      save({ design: id });
+    });
+    wrap.append(card);
+  }
+  return h('div.field', h('span.field-label', t('settings.design')), wrap);
 }

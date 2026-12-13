@@ -63,10 +63,13 @@ return [
     // the proxy's addresses, so the real visitor address is taken from X-Forwarded-For.
     'trusted_proxies' => [],
 
-    // Admin area: check GitHub for a newer release.
+    // Updates from GitHub releases: check, install from the admin area, and
+    // (auto) install new releases on their own whenever the app is opened.
     'updates' => [
         'check' => true,
         'install_from_app' => true,
+        'auto' => true,          // install new releases on their own when the app is opened
+        'auto_interval' => 300,  // seconds between two looks at GitHub (at least 60)
         'repository' => 'burnersen/calendar',
     ],
 

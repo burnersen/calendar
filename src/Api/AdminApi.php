@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Calendar\Api;
 
 use Calendar\Admin\SystemCheck;
+use Calendar\Admin\AutoUpdate;
 use Calendar\Admin\Updater;
 use Calendar\Auth\Users;
 use Calendar\Core\I18n;
@@ -87,6 +88,7 @@ final class AdminApi extends Handler
                 'google_secret_set' => $s->secret('google_client_secret') !== '',
                 'school_holidays' => $s->bool('school_holidays'),
                 'update_check' => $s->bool('update_check'),
+                'auto_update' => $s->bool('auto_update'),
             ],
             'redirectUri' => rtrim($this->app->config->string('base_url'), '/') . '/oauth/google/callback',
         ]);
@@ -96,7 +98,7 @@ final class AdminApi extends Handler
     {
         $in = $req->json();
         $s = $this->app->settings();
-        foreach (['registration_open', 'school_holidays', 'update_check'] as $k) {
+        foreach (['registration_open', 'school_holidays', 'update_check', 'auto_update'] as $k) {
             if (array_key_exists($k, $in)) {
                 $s->set($k, !empty($in[$k]) ? '1' : '0');
             }
@@ -170,7 +172,14 @@ final class AdminApi extends Handler
         if (!$this->app->config->bool('updates.check') || !$this->app->settings()->bool('update_check')) {
             return Response::json(['ok' => true, 'disabled' => true]);
         }
-        return Response::json(['ok' => true, 'install' => $this->app->config->bool('updates.install_from_app')] + $this->updater()->check());
+        $last = json_decode($this->app->settings()->get('update_last'), true);
+        return Response::json([
+            'ok' => true,
+            'install' => $this->app->config->bool('updates.install_from_app'),
+            'auto' => (new AutoUpdate($this->app))->enabled(),
+            'autoAllowed' => $this->app->config->bool('updates.auto'),
+            'last' => is_array($last) ? $last : null,
+        ] + $this->updater()->check());
     }
 
     public function updateInstall(Request $req): Response

@@ -129,7 +129,8 @@ async function settings(host) {
         }, { kind: 'ghost-danger', small: true }) : null)),
     section(t('admin.extras'),
       toggle(t('admin.school_holidays'), s.school_holidays, (v) => save({ school_holidays: v }), t('admin.school_holidays_hint')),
-      toggle(t('admin.update_check'), s.update_check, (v) => save({ update_check: v }), t('admin.update_check_hint'))));
+      toggle(t('admin.update_check'), s.update_check, (v) => save({ update_check: v }), t('admin.update_check_hint')),
+      toggle(t('admin.auto_update'), s.auto_update, (v) => save({ auto_update: v }), t('admin.auto_update_hint'))));
 }
 
 async function bans(host) {
@@ -158,8 +159,10 @@ async function system(host) {
   try {
     const u = await api.get('admin/update');
     if (u.disabled) { fill(upd, h('p.muted.small', t('admin.update_disabled'))); return; }
-    if (!u.newer) { fill(upd, h('p', icon('check'), ' ', t('admin.up_to_date', u.current))); return; }
-    fill(upd,
+    const autoLine = h('p.muted.small', u.auto ? t('admin.auto_update_on') : t('admin.auto_update_off'),
+      u.last?.at ? ' ' + (u.last.ok ? t('admin.auto_update_last', u.last.to, new Date(u.last.at * 1000).toLocaleString()) : t('admin.auto_update_failed', new Date(u.last.at * 1000).toLocaleString())) : '');
+    if (!u.newer) { fill(upd, h('p', icon('check'), ' ', t('admin.up_to_date', u.current)), autoLine); return; }
+    fill(upd, autoLine,
       h('p', h('strong', t('admin.update_available', u.latest)), ' ', h('a', { href: u.url, target: '_blank', rel: 'noopener' }, t('admin.release_notes'))),
       u.notes ? h('pre.release-notes', u.notes) : null,
       u.install

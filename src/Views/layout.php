@@ -9,10 +9,10 @@ use Calendar\Core\View;
 
 $lang = I18n::language();
 ?><!DOCTYPE html>
-<html lang="<?= View::e($lang) ?>" class="theme-auto">
+<html lang="<?= View::e($lang) ?>">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
@@ -21,6 +21,7 @@ $lang = I18n::language();
 <link rel="manifest" href="<?= View::e(View::url('manifest.webmanifest')) ?>">
 <link rel="icon" href="<?= View::e(View::url('assets/icons/icon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= View::e(View::url('assets/icons/apple-touch-icon.png')) ?>">
+<script src="<?= View::e(View::asset('js/boot.js')) ?>"></script>
 <link rel="stylesheet" href="<?= View::e(View::asset('css/base.css')) ?>">
 <link rel="stylesheet" href="<?= View::e(View::asset('css/auth.css')) ?>">
 </head>

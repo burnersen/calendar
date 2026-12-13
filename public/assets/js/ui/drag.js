@@ -2,6 +2,8 @@
 // Pointer dragging for mouse, pen and touch. With touch a drag starts only
 // after a short press, so normal scrolling keeps working.
 
+import { haptic } from '../core/haptics.js';
+
 const LONG_PRESS_MS = 380;
 const THRESHOLD = 5;
 
@@ -26,7 +28,7 @@ export function draggable(el, handlers) {
       if (ctx === false) { cleanup(); return; }
       target.setPointerCapture?.(down.pointerId);
       document.documentElement.classList.add('is-dragging');
-      if (touch && navigator.vibrate) navigator.vibrate(10);
+      if (touch) haptic('medium');
     };
     const move = (e) => {
       if (e.pointerId !== down.pointerId) return;
@@ -87,7 +89,7 @@ export function draggable(el, handlers) {
 export function swipe(el, onSwipe) {
   let x0 = 0; let y0 = 0; let t0 = 0; let active = false;
   el.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1 || document.documentElement.classList.contains('is-dragging')) { active = false; return; }
+    if (e.touches.length !== 1 || document.documentElement.classList.contains('is-dragging') || e.target.closest('[data-own-swipe]')) { active = false; return; }
     active = true;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
   }, { passive: true });

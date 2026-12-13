@@ -12,6 +12,8 @@ namespace Calendar\Web;
 
 use Calendar\Api\ApiRouter;
 use Calendar\App;
+use Calendar\Admin\AutoUpdate;
+use Calendar\Admin\Updater;
 use Calendar\Core\Config;
 use Calendar\Core\Headers;
 use Calendar\Core\I18n;
@@ -62,7 +64,31 @@ final class Kernel
 
         $resp = self::dispatch($app, $ctx, $req);
         $resp->send();
+        if ($resp->status < 500) {
+            Updater::confirmRunning($root);
+        }
+        self::afterResponse($app, $req);
+    }
+
+    /**
+     * Work that should not keep the visitor waiting: the answer is out
+     * first (PHP-FPM / LiteSpeed), then clean up and the automatic update.
+     */
+    private static function afterResponse(App $app, Request $req): void
+    {
+        $update = $req->method === 'GET' && (new AutoUpdate($app))->enabled();
+        if ($update && session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
         self::housekeeping($app);
+        if ($update) {
+            (new AutoUpdate($app))->run();
+        }
     }
 
     private static function dispatch(App $app, Context $ctx, Request $req): Response

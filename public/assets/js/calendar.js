@@ -12,6 +12,9 @@ import * as extras from './data/extras.js';
 import { all as allCalendars, grouped, isVisible } from './data/calendars.js';
 import { turnPage } from './ui/flip.js';
 import { swipe } from './ui/drag.js';
+import { pullToRefresh } from './ui/pull.js';
+import { syncNow } from './data/sync.js';
+import { haptic } from './core/haptics.js';
 import { miniMonth } from './ui/minimonth.js';
 import { dayView, weekView } from './views/timegrid.js';
 import { monthView } from './views/month.js';
@@ -31,9 +34,10 @@ let tickTimer = 0;
 
 export function init() {
   stage = $('#stage');
-  swipe(stage, (dir) => go(dir));
+  swipe(stage, (dir) => { haptic('select'); go(dir); });
+  pullToRefresh(stage, () => syncNow({ force: true }));
   // Phone and desktop lay some views out differently: redraw when crossing over.
-  matchMedia('(max-width: 699px)').addEventListener('change', () => refresh());
+  matchMedia('(max-width: 699px)').addEventListener('change', () => { if (current) render(0, true); });
   on('nav:go', ({ view, date }) => show(view || state.view, date || state.date));
   on('nav:select', (date) => { state.date = date; writeHash(); updateChrome(); });
   on('event:open', ({ ev }) => openDetail(ev));
@@ -51,7 +55,7 @@ export function init() {
   for (const b of document.querySelectorAll('[data-nav]')) {
     b.addEventListener('click', () => {
       const n = b.dataset.nav;
-      if (n === 'today') show(state.view, todayKey(), 0);
+      if (n === 'today') { show(state.view, todayKey(), 0); syncNow({ force: true }).catch(() => null); }
       else go(n === 'next' ? 1 : -1);
     });
   }
@@ -65,12 +69,11 @@ export function init() {
     stage.firstElementChild?.tick?.();
     if (current && current.today !== todayKey()) refresh();
   }, 60000);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && current) events.range(current.from, current.to).then(() => null);
-  });
 }
 
 function go(dir) {
+  // Views that move by themselves (the phone month) do it without a page turn.
+  if (stage.firstElementChild?.navigate?.(dir)) return;
   const view = VIEWS[state.view];
   show(state.view, view.step(state.date, dir), dir);
 }
@@ -80,6 +83,13 @@ export function show(viewId, date, dir) {
   if (!VIEWS[viewId]) viewId = 'week';
   if (dir === undefined && current && current.view === viewId) dir = date > state.date ? 1 : date < state.date ? -1 : 0;
   if (current && current.view !== viewId) dir = 0;
+  const el = stage.firstElementChild;
+  if (current && current.view === viewId && el?.jumpTo && !dir) {
+    setView(viewId, date);
+    writeHash();
+    updateChrome();
+    if (el.jumpTo(date)) return;
+  }
   setView(viewId, date);
   writeHash();
   render(dir || 0);
@@ -89,7 +99,7 @@ export async function refresh() {
   if (current) await render(0);
 }
 
-async function render(dir) {
+async function render(dir, rebuild = false) {
   const seq = ++renderSeq;
   const view = VIEWS[state.view];
   const { from, to } = view.range(state.date, state.prefs);
@@ -106,10 +116,26 @@ async function render(dir) {
   if (seq !== renderSeq) return; // a newer render started meanwhile
   stage.classList.remove('is-loading');
   const today = todayKey();
+  const same = current && current.view === state.view;
+  const sameRange = same && current.from === from && current.to === to;
   current = { view: state.view, date: state.date, from, to, today };
-  const el = view.render({ date: state.date, from, to, events: evs, todayKey: today, prefs: state.prefs });
+  const ctx = { date: state.date, from, to, events: evs, todayKey: today, prefs: state.prefs };
+  const old = stage.firstElementChild;
+  // New data for the same view: views that can, redraw in place (no jump).
+  if (!rebuild && dir === 0 && same && old?.update && (old.dataset.layout === 'phone') === isPhone()) {
+    old.update(ctx);
+    renderMini();
+    return;
+  }
+  const el = view.render(ctx);
   el.classList.add('view');
-  turnPage(stage, () => { fill(stage, el); el.afterMount?.(); }, dir);
+  // Same view and range again (a sync): keep the scroll positions.
+  const keep = !rebuild && dir === 0 && sameRange && old ? [...old.querySelectorAll('[data-scroll]')].map((x) => x.scrollTop) : null;
+  turnPage(stage, () => {
+    fill(stage, el);
+    el.afterMount?.();
+    if (keep) el.querySelectorAll('[data-scroll]').forEach((x, i) => { if (keep[i] !== undefined) x.scrollTop = keep[i]; });
+  }, dir);
   renderMini();
 }
 

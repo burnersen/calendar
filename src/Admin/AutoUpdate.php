@@ -1,0 +1,96 @@
+<?php
+
+/*
+ * Calendar (https://github.com/burnersen/calendar)
+ * Copyright (C) 2026 burnersen
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+declare(strict_types=1);
+
+namespace Calendar\Admin;
+
+use Calendar\App;
+use Calendar\Core\Log;
+use Calendar\Core\Version;
+
+/**
+ * Updates without anyone pressing a button: after a page or API request
+ * has been answered, at most every few minutes (updates.auto_interval),
+ * the server asks GitHub for a newer release and installs it with the
+ * Updater (checksum, backup, rollback). Works without cron, because it
+ * runs whenever someone opens the app. Off when the administrator turns
+ * it off, or with updates.auto = false in config/config.php.
+ */
+final class AutoUpdate
+{
+    public const MIN_INTERVAL = 60;
+
+    public function __construct(private readonly App $app)
+    {
+    }
+
+    public function enabled(): bool
+    {
+        $c = $this->app->config;
+        return $c->bool('updates.auto') && $c->bool('updates.check') && $c->bool('updates.install_from_app')
+            && $this->app->settings()->bool('update_check') && $this->app->settings()->bool('auto_update')
+            && !Version::isDev();
+    }
+
+    /** True when the last check is old enough for a new one. */
+    public function due(?int $now = null): bool
+    {
+        $now ??= time();
+        $interval = max(self::MIN_INTERVAL, $this->app->config->int('updates.auto_interval', 300));
+        return $now - (int) $this->app->settings()->get('update_last_check') >= $interval;
+    }
+
+    /** Runs a check (and an install when there is something newer), once at a time. */
+    public function run(): void
+    {
+        if (!$this->enabled() || !$this->due()) {
+            return;
+        }
+        $lockFile = $this->app->config->dataDir() . '/cache/update.lock';
+        @mkdir(dirname($lockFile), 0700, true);
+        $lock = @fopen($lockFile, 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return; // another request is on it
+        }
+        try {
+            if (!$this->due()) {
+                return;
+            }
+            $settings = $this->app->settings();
+            $settings->set('update_last_check', (string) time());
+            @set_time_limit(300);
+            ignore_user_abort(true);
+            $updater = $this->updater();
+            $info = $updater->check();
+            if (!$info['newer']) {
+                return;
+            }
+            Log::info('auto update', ['from' => $info['current'], 'to' => $info['latest']]);
+            $v = $updater->install();
+            $settings->set('update_last', (string) json_encode(['at' => time(), 'from' => $info['current'], 'to' => $v, 'ok' => true]));
+            Log::info('updated', ['version' => $v, 'auto' => true]);
+        } catch (\Throwable $e) {
+            Log::exception($e, 'auto update');
+            try {
+                $this->app->settings()->set('update_last', (string) json_encode(['at' => time(), 'ok' => false]));
+            } catch (\Throwable) {
+                // nothing more to do
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function updater(): Updater
+    {
+        $public = defined('CAL_PUBLIC') ? (string) constant('CAL_PUBLIC') : null;
+        return new Updater($this->app->http(Updater::HOSTS), $this->app->config->string('updates.repository', 'burnersen/calendar'), $this->app->config->root(), $public);
+    }
+}

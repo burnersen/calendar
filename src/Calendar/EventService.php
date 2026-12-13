@@ -29,7 +29,7 @@ use Calendar\Store\UserStore;
 final class EventService
 {
     /** Seconds between two checks of the same account for changes. */
-    public const CHECK_INTERVAL = 45;
+    public const CHECK_INTERVAL = 20;
 
     /** @var array<int, array<string, mixed>>|null */
     private ?array $accounts = null;

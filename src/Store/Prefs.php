@@ -22,15 +22,19 @@ use Calendar\Holidays\GermanHolidays;
  */
 final class Prefs
 {
+    public const DESIGNS = ['papier', 'klar', 'wald', 'mitternacht'];
+
     public const DEFAULTS = [
         'state' => 'MV',
         'week_start' => 1,             // 1 = Monday, 0 = Sunday
         'timezone' => 'Europe/Berlin',
-        'default_view' => 'week',      // day | week | month | year | agenda
+        'default_view' => 'month',     // day | week | month | year | agenda
         'default_calendar' => '',
         'default_duration' => 60,      // minutes
         'default_alarm' => 15,         // minutes before, -1 = none
         'theme' => 'auto',             // auto | light | dark
+        'design' => 'papier',          // papier | klar | wald | mitternacht
+        'haptics' => true,
         'page_flip' => true,
         'show_holidays' => true,
         'show_school' => true,
@@ -102,6 +106,7 @@ final class Prefs
                 'default_duration' => max(5, min(1440, (int) $v)),
                 'default_alarm' => max(-1, min(40320, (int) $v)),
                 'theme' => in_array($v, ['auto', 'light', 'dark'], true) ? $v : $def,
+                'design' => in_array($v, self::DESIGNS, true) ? $v : $def,
                 'lang' => is_string($v) && isset(I18n::LANGUAGES[$v]) ? $v : $def,
                 'hidden_calendars' => is_array($v) ? array_values(array_slice(array_filter($v, 'is_string'), 0, 500)) : $def,
                 'vacation' => is_array($v) ? self::vacation($v) : $def,

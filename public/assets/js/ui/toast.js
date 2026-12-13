@@ -14,9 +14,14 @@ function host() {
 }
 
 export function toast(text, { kind = 'info', action = null, timeout = 4500 } = {}) {
+  // The same message again replaces the old one instead of piling up.
+  for (const old of host().querySelectorAll('.toast')) {
+    if (!action && old.dataset.text === text) old.remove();
+  }
   const el = h('div.toast', { class: 'toast--' + kind },
     kind === 'error' ? icon('alert') : kind === 'ok' ? icon('check') : null,
     h('span.toast-text', text));
+  el.dataset.text = text;
   let timer = 0;
   const close = () => {
     clearTimeout(timer);

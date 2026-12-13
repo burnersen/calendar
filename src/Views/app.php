@@ -3,7 +3,7 @@
  * Calendar (https://github.com/burnersen/calendar), AGPL-3.0-only
  * The app shell. Holds nothing personal (the service worker keeps it for
  * offline starts); the user's data comes from the API.
- * Variables: $boot (array), $theme (auto|light|dark)
+ * Variables: $boot (array), $theme (auto|light|dark), $design (papier|klar|wald|mitternacht)
  */
 use Calendar\Core\I18n;
 use Calendar\Core\View;
@@ -11,10 +11,10 @@ use Calendar\Core\View;
 $t = static fn (string $k): string => View::e(I18n::t($k));
 $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year', 'agenda' => 'agenda'];
 ?><!DOCTYPE html>
-<html lang="<?= View::e(I18n::language()) ?>" class="theme-<?= View::e(in_array($theme, ['light', 'dark'], true) ? $theme : 'auto') ?>">
+<html lang="<?= View::e(I18n::language()) ?>" class="theme-<?= View::e(in_array($theme, ['light', 'dark'], true) ? $theme : 'auto') ?>" data-design="<?= View::e(in_array($design ?? '', \Calendar\Store\Prefs::DESIGNS, true) ? $design : 'papier') ?>">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f1e8" media="(prefers-color-scheme: light)">
@@ -29,6 +29,7 @@ $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year'
 <link rel="apple-touch-icon" href="<?= View::e(View::url('assets/icons/apple-touch-icon.png')) ?>">
 <link rel="preload" href="<?= View::e(View::url('assets/fonts/inter-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= View::e(View::url('assets/fonts/fraunces-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<script src="<?= View::e(View::asset('js/boot.js')) ?>"></script>
 <link rel="stylesheet" href="<?= View::e(View::asset('css/base.css')) ?>">
 <link rel="stylesheet" href="<?= View::e(View::asset('css/app.css')) ?>">
 <link rel="stylesheet" href="<?= View::e(View::asset('css/views.css')) ?>">
