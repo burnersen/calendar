@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.8] - 2026-12-13
+
+### Fixed
+- The date picker on a double tap of the title opens on iPhones too (Safari
+  opens it only when the date field itself is tapped).
+
 ## [1.1.7] - 2026-12-13
 
 ### Changed
