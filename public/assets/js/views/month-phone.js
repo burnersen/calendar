@@ -9,7 +9,7 @@
 // it to one week (then swiping goes week by week), down to unfold it, and
 // down once more to refresh.
 
-import { h, icon, fill, reducedMotion } from '../core/dom.js';
+import { h, icon, fill, reducedMotion, afterScrollSettles } from '../core/dom.js';
 import { t, fdate, ftime, weekdayNames, monthName } from '../core/i18n.js';
 import { emit } from '../core/bus.js';
 import * as D from '../core/dates.js';
@@ -284,6 +284,7 @@ export function renderPhoneMonth(ctx) {
   let loadingUp = false;
   let loadingDown = false;
   let syncing = false;
+  let syncSeq = 0;
   const extraDays = new Set(); // days shown although empty (picked ones)
 
   async function monthData(m) {
@@ -424,13 +425,8 @@ export function renderPhoneMonth(ctx) {
     syncing = true;
     const far = Math.abs(target - list.scrollTop) > list.clientHeight * 3;
     list.scrollTo({ top: target, behavior: smooth && !far && !reducedMotion() ? 'smooth' : 'auto' });
-    const release = () => { if (!syncing) return; syncing = false; list.dispatchEvent(new Event('scroll')); };
-    if ('onscrollend' in list) {
-      list.addEventListener('scrollend', release, { once: true });
-      setTimeout(release, 900);
-    } else {
-      setTimeout(release, smooth ? 650 : 50);
-    }
+    const mine = ++syncSeq;
+    afterScrollSettles(list, () => { if (mine !== syncSeq) return; syncing = false; list.dispatchEvent(new Event('scroll')); });
   }
 
   let pickSeq = 0;
@@ -444,6 +440,7 @@ export function renderPhoneMonth(ctx) {
     emit('nav:select', key);
     if (!scroll) return;
     await cover(key);
+    await cover(D.addMonths(D.startOfMonth(key), 1)); // room below, so the day can reach the top
     if (seq !== pickSeq) return;
     ensureSection(key);
     scrollToDay(key, true);

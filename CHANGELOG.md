@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-13
+
+### Fixed
+- One swipe on the phone month grid moves exactly one month. The list below
+  could hand control back while it was still gliding (Safari has no
+  `scrollend`), which moved the grid again.
+
 ## [1.1.5] - 2026-12-13
 
 ### Changed

@@ -133,3 +133,16 @@ export function linkify(text) {
   frag.append(text.slice(last));
   return frag;
 }
+
+/** Calls done once el has stopped scrolling (smooth scrolls included; Safari has no scrollend). */
+export function afterScrollSettles(el, done) {
+  let last = -1;
+  let still = 0;
+  const t0 = performance.now();
+  const step = () => {
+    const st = el.scrollTop;
+    if (st === last) still++; else { still = 0; last = st; }
+    if (still >= 8 || performance.now() - t0 > 2500) done(); else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}

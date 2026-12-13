@@ -4,7 +4,7 @@
 // month, loading as it goes. The month at the top is the one in the title;
 // a sideways swipe goes a month on.
 
-import { h, icon, fill, isPhone, reducedMotion } from '../core/dom.js';
+import { h, icon, fill, isPhone, reducedMotion, afterScrollSettles } from '../core/dom.js';
 import { t, fdate, ftime, monthName } from '../core/i18n.js';
 import { emit } from '../core/bus.js';
 import * as D from '../core/dates.js';
@@ -46,6 +46,7 @@ function renderAgenda(ctx) {
   let loadingUp = false;
   let loadingDown = false;
   let syncing = false;
+  let syncSeq = 0;
 
   async function monthData(m) {
     const to = D.addMonths(m, 1);
@@ -180,9 +181,8 @@ function renderAgenda(ctx) {
     syncing = true;
     const far = Math.abs(target - root.scrollTop) > root.clientHeight * 3;
     root.scrollTo({ top: target, behavior: smooth && !far && !reducedMotion() ? 'smooth' : 'auto' });
-    const release = () => { if (!syncing) return; syncing = false; root.dispatchEvent(new Event('scroll')); };
-    if ('onscrollend' in root) { root.addEventListener('scrollend', release, { once: true }); setTimeout(release, 900); }
-    else setTimeout(release, smooth ? 650 : 50);
+    const mine = ++syncSeq;
+    afterScrollSettles(root, () => { if (mine !== syncSeq) return; syncing = false; root.dispatchEvent(new Event('scroll')); });
   }
 
   let frame = 0;
