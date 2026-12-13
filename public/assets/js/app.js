@@ -144,7 +144,6 @@ function mainMenu(anchor, shell) {
   openMenu(anchor, [
     view('day'), view('week'), view('month'), view('year'), view('agenda'),
     'sep',
-    { label: t('nav.calendars'), icon: 'calendar', run: () => shell.classList.add('side-open') },
     { label: t('vacation.title'), icon: 'sun', run: () => openPage('vacation') },
     { label: t('search.title'), icon: 'search', run: () => emit('search:open') },
     'sep',

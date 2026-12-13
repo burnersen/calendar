@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-13
+
+### Changed
+- The phone menu no longer has the "Calendars" entry that opened the side
+  panel; calendars are shown and hidden in Settings.
+
 ## [1.1.4] - 2026-12-13
 
 ### Changed
