@@ -193,7 +193,7 @@ final class CalendarCache
 
     public function invalidate(): void
     {
-        $this->c = ['ctag' => '', 'sync_token' => $this->c['sync_token'], 'months' => $this->c['months'], 'objects' => $this->c['objects']];
+        $this->c['ctag'] = '';
         $this->save();
     }
 
