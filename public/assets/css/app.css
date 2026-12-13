@@ -147,6 +147,7 @@
   .view-switch, .top-new, #refresh-btn { display: none; }
   .nav-group .icon-btn { display: none; } /* phones turn pages by swiping */
   .today-btn.btn--small { padding: 6px 14px; font-size: 16.5px; }
+  .minimonth { display: none; } /* the month grid is right there; the menu keeps calendars and pages */
   .banner-area { padding: 0 8px 6px; }
   .stage { margin: 0 6px 0; border-radius: var(--r-l) var(--r-l) 0 0; border-bottom: 0; }
   .tabbar {

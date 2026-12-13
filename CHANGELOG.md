@@ -14,6 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - "Today" is bigger and bolder and swells briefly when tapped.
 - Tapping the month title goes back to today and fetches fresh data; a double
   tap opens a month picker (year switch plus twelve months).
+- Phones no longer show the small month calendar in the side menu.
 
 ### Added
 - The first day of school holidays gets a label in the lists, so the green
