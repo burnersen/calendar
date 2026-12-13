@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-13
+
+### Changed
+- A double tap on the month title opens the system date picker, the same
+  one the editor uses (the month sheet stays as a fallback).
+
 ## [1.1.6] - 2026-12-13
 
 ### Fixed

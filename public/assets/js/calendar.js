@@ -66,7 +66,7 @@ export function init() {
     titleBlock.title = t('nav.title_hint');
     let tapTimer = 0;
     titleBlock.addEventListener('click', () => {
-      if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; openMonthPicker(); return; }
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; pickDate(); return; }
       tapTimer = setTimeout(() => { tapTimer = 0; goToday(titleBlock); }, 260);
     });
     titleBlock.addEventListener('keydown', (e) => {
@@ -99,6 +99,29 @@ function pulse(el) {
   void el.offsetWidth; // restart the animation
   el.classList.add('is-pulse');
   el.addEventListener('animationend', () => el.classList.remove('is-pulse'), { once: true });
+}
+
+/** The system's own date picker (as in the editor); the month sheet where there is none. */
+let dateInput = null;
+function pickDate() {
+  haptic('light');
+  if (!dateInput) {
+    dateInput = h('input.title-date', { type: 'date', tabindex: '-1', 'aria-hidden': 'true' });
+    dateInput.addEventListener('change', () => {
+      const v = dateInput.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+      haptic('select');
+      show(state.view, v, stage.firstElementChild?.jumpTo ? 0 : undefined);
+    });
+    $('.title-block').append(dateInput);
+  }
+  dateInput.value = state.date;
+  try {
+    if (typeof dateInput.showPicker !== 'function') throw new Error('no picker');
+    dateInput.showPicker();
+  } catch {
+    openMonthPicker();
+  }
 }
 
 /** A sheet with a year switch and the twelve months. */
