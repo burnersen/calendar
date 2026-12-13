@@ -59,8 +59,9 @@ export function renderPhoneMonth(ctx) {
 
   function paneRange(a) {
     if (folded) return { from: a, to: D.addDays(a, 7) };
+    // Always six weeks, so the grid keeps its height while swiping.
     const from = D.startOfWeek(a, ws);
-    return { from, to: D.addDays(D.startOfWeek(D.endOfMonth(a), ws), 7) };
+    return { from, to: D.addDays(from, 42) };
   }
 
   function buildPane(a, evs = null) {
