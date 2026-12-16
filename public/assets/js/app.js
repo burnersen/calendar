@@ -26,17 +26,29 @@ const boot = JSON.parse($('#boot')?.textContent || '{}');
 
 async function loadStrings(lang) {
   const key = 'cal.i18n.' + lang + '.' + (boot.version || '');
-  try {
+  const fetchStrings = async () => {
     const r = await api.get('i18n', { lang });
-    setStrings(r.lang, r.strings);
     try { localStorage.setItem(key, JSON.stringify(r.strings)); } catch { /* full */ }
+    return r;
+  };
+  // Texts of this version on hand: start with them, no waiting for the network.
+  const exact = localStorage.getItem(key);
+  if (exact) {
+    setStrings(lang, JSON.parse(exact));
+    fetchStrings().catch(() => null);
+    return;
+  }
+  try {
+    const r = await fetchStrings();
+    setStrings(r.lang, r.strings);
   } catch {
-    const cached = localStorage.getItem(key) || Object.keys(localStorage).filter((k) => k.startsWith('cal.i18n.' + lang)).map((k) => localStorage.getItem(k))[0];
+    const cached = Object.keys(localStorage).filter((k) => k.startsWith('cal.i18n.' + lang)).map((k) => localStorage.getItem(k))[0];
     setStrings(lang, cached ? JSON.parse(cached) : {});
   }
 }
 
-async function loadSession() {
+/** Asks the server for the session; offline: false. Throws on other errors. */
+async function freshSession() {
   try {
     const s = await api.get('session');
     api.configure({ csrf: s.csrf });
@@ -48,13 +60,28 @@ async function loadSession() {
   } catch (e) {
     if (e.code === 'auth') { location.href = api.baseUrl() + 'login'; return false; }
     if (!e.offline) throw e;
-    if (!(await store.unlockOffline())) return false;
-    const s = await store.get('session');
-    if (!s) return false;
-    Object.assign(state, { user: s.user, prefs: s.prefs, version: s.version, offlineStart: true });
-    setOnline(false);
-    return true;
+    return false;
   }
+}
+
+async function loadSession() {
+  // A copy of the last session on this device: start with it at once and
+  // check with the server alongside (it sends to the sign in page if needed).
+  if (await store.unlockOffline()) {
+    const s = await store.get('session').catch(() => null);
+    if (s) {
+      Object.assign(state, { user: s.user, prefs: s.prefs, version: s.version });
+      freshSession().then((ok) => { if (ok) emit('state:prefs', {}); }, () => null);
+      return true;
+    }
+  }
+  if (await freshSession()) return true;
+  if (!(await store.unlockOffline())) return false;
+  const s = await store.get('session');
+  if (!s) return false;
+  Object.assign(state, { user: s.user, prefs: s.prefs, version: s.version, offlineStart: true });
+  setOnline(false);
+  return true;
 }
 
 async function start() {
@@ -72,7 +99,9 @@ async function start() {
 
   await queue.init();
   queue.setConflictHandler(resolveConflict);
-  await calendars.load().catch((e) => toastError(e.message));
+  // Calendars from the copy first when there is one; fresh ones follow.
+  if (!(await calendars.loadCached())) await calendars.load().catch((e) => toastError(e.message));
+  else calendars.load().catch(() => null);
 
   wireShell();
   cal.init();

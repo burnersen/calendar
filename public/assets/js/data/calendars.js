@@ -8,6 +8,14 @@ import { state } from '../core/state.js';
 
 let list = [];
 
+/** The calendars of the offline copy, if there is one (true then). */
+export async function loadCached() {
+  const c = await store.get('calendars').catch(() => null);
+  if (!c?.length) return false;
+  list = c;
+  return true;
+}
+
 export async function load() {
   try {
     const r = await api.get('calendars');

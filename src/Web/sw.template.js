@@ -46,16 +46,24 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     // Only the app page itself is kept; sign in pages always come from the server.
     if (rel !== '' && rel !== 'index.php') return;
+    // The app opens from the copy at once (like airplane mode); the fresh
+    // page is fetched alongside and used next time. Without a copy: network.
     event.respondWith((async () => {
-      try {
-        const resp = await fetch(req);
-        if (resp.ok && !resp.redirected) {
-          const c = await caches.open(CACHE);
-          c.put(new URL('./', SCOPE), resp.clone());
-        }
+      const c = await caches.open(CACHE);
+      const key = new URL('./', SCOPE);
+      const net = fetch(req).then((resp) => {
+        if (resp.ok && !resp.redirected) c.put(key, resp.clone());
         return resp;
+      });
+      const hit = await c.match(key);
+      if (hit) {
+        event.waitUntil(net.catch(() => null));
+        return hit;
+      }
+      try {
+        return await net;
       } catch {
-        return (await caches.match(new URL('./', SCOPE))) || Response.error();
+        return Response.error();
       }
     })());
     return;

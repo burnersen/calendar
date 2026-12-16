@@ -7,10 +7,12 @@ import { emit } from './bus.js';
 
 let base = '/';
 let csrf = '';
+let csrfReady;
+const csrfWait = new Promise((r) => { csrfReady = r; });
 
 export function configure(opts) {
   if (opts.base) base = opts.base.endsWith('/') ? opts.base : opts.base + '/';
-  if (opts.csrf) csrf = opts.csrf;
+  if (opts.csrf) { csrf = opts.csrf; csrfReady(); }
 }
 
 export const baseUrl = () => base;
@@ -36,6 +38,8 @@ async function request(method, path, { query, body, signal } = {}) {
   }
   const init = { method, credentials: 'same-origin', headers: { Accept: 'application/json' }, signal, cache: 'no-store' };
   if (method !== 'GET') {
+    // A start from the copy gets its token a moment later: changes wait for it (at most 8 s).
+    if (!csrf) await Promise.race([csrfWait, new Promise((r) => setTimeout(r, 8000))]);
     init.headers['Content-Type'] = 'application/json';
     init.headers['X-CSRF-Token'] = csrf;
     init.body = JSON.stringify(body || {});

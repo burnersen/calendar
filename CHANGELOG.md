@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.19] - 2026-12-16
+
+### Changed
+- The app starts from the copy on the device at once (page, texts, session,
+  calendars, events) and talks to the server alongside, instead of waiting
+  for it first. No more white screen for a few seconds on a slow network;
+  the sign in page still comes when the session has ended.
+
 ## [1.1.18] - 2026-12-13
 
 ### Fixed
