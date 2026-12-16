@@ -28,7 +28,14 @@ export class ApiError extends Error {
   get offline() { return this.code === 'offline'; }
 }
 
-async function request(method, path, { query, body, signal } = {}) {
+// A connection that has bars but brings nothing through counts as offline
+// after this long, so the app falls back to its copy and the queue instead
+// of waiting. Reads have a limit by default; changes only where the caller
+// sets one (event changes, which are safe to send twice), since a change
+// may have gone through even when its answer is lost.
+const TIMEOUT_GET = 10000;
+
+async function request(method, path, { query, body, signal, timeout } = {}) {
   let url = base + 'api/' + path;
   if (query) {
     const q = new URLSearchParams();
@@ -36,7 +43,15 @@ async function request(method, path, { query, body, signal } = {}) {
     const s = q.toString();
     if (s) url += '?' + s;
   }
-  const init = { method, credentials: 'same-origin', headers: { Accept: 'application/json' }, signal, cache: 'no-store' };
+  const limit = new AbortController();
+  const ms = timeout ?? (method === 'GET' ? TIMEOUT_GET : 0);
+  let timedOut = false;
+  const timer = ms > 0 ? setTimeout(() => { timedOut = true; limit.abort(); }, ms) : 0;
+  if (signal) {
+    if (signal.aborted) limit.abort();
+    else signal.addEventListener('abort', () => limit.abort(), { once: true });
+  }
+  const init = { method, credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: limit.signal, cache: 'no-store' };
   if (method !== 'GET') {
     // A start from the copy gets its token a moment later: changes wait for it (at most 8 s).
     if (!csrf) await Promise.race([csrfWait, new Promise((r) => setTimeout(r, 8000))]);
@@ -45,15 +60,17 @@ async function request(method, path, { query, body, signal } = {}) {
     init.body = JSON.stringify(body || {});
   }
   let resp;
+  let data = null;
   try {
     resp = await fetch(url, init);
+    try { data = await resp.json(); } catch (e) { if (timedOut) throw e; /* not JSON */ }
   } catch (e) {
-    if (e.name === 'AbortError') throw e;
+    if (e.name === 'AbortError' && !timedOut) throw e;
     emit('net:offline');
-    throw new ApiError('offline', 'offline');
+    throw new ApiError('offline', timedOut ? 'timeout' : 'offline');
+  } finally {
+    clearTimeout(timer);
   }
-  let data = null;
-  try { data = await resp.json(); } catch { /* not JSON */ }
   if (resp.status === 401) {
     emit('auth:signed-out');
     throw new ApiError('auth', data?.message || 'signed out', 401, data);

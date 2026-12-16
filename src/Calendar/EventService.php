@@ -45,6 +45,11 @@ final class EventService
     ) {
     }
 
+    private static function isUuid(string $s): bool
+    {
+        return (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $s);
+    }
+
     public static function calendarKey(int $accountId, string $url): string
     {
         return 'a' . $accountId . '-' . substr(hash('sha256', $url), 0, 12);
@@ -266,10 +271,31 @@ final class EventService
         $href = isset($in['href']) && is_string($in['href']) && $in['href'] !== '' ? $in['href'] : null;
 
         if ($href === null) {
-            $uid = CalDavBackend::uuid();
+            // The app sends its own UUID for new events, so sending the same
+            // change twice (an answer lost on a bad connection, then the
+            // offline queue) never creates a second event.
+            $clientUid = is_string($in['uid'] ?? null) && self::isUuid($in['uid']) ? strtolower($in['uid']) : null;
+            $uid = $clientUid ?? CalDavBackend::uuid();
             $ics = $editor->create($data, $uid);
             $target = $this->targetFor($in, $accId, $cal);
-            [$newHref, $etag] = $this->write($target[0], $target[1], null, $ics, null, $uid);
+            if ($clientUid === null) {
+                [$newHref, $etag] = $this->write($target[0], $target[1], null, $ics, null, $uid);
+                return ['ok' => true, 'href' => $newHref, 'etag' => $etag];
+            }
+            $fixed = rtrim((string) parse_url((string) $target[1]['url'], PHP_URL_PATH), '/') . '/' . $clientUid . '.ics';
+            try {
+                [$newHref, $etag] = $this->write($target[0], $target[1], $fixed, $ics, null, $uid);
+            } catch (DavException $e) {
+                if ($e->reason !== 'conflict') {
+                    throw $e;
+                }
+                // Already there: the first try went through.
+                $have = $this->backend($target[0])->get((string) $target[1]['url'], [$fixed])[$fixed] ?? null;
+                if ($have === null) {
+                    throw $e;
+                }
+                return ['ok' => true, 'href' => $fixed, 'etag' => (string) $have['etag']];
+            }
             return ['ok' => true, 'href' => $newHref, 'etag' => $etag];
         }
 

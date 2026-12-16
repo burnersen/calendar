@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Calendar\Web;
 
+use Calendar\Core\I18n;
 use Calendar\Core\Response;
 use Calendar\Core\Version;
 
@@ -26,6 +27,10 @@ final class ServiceWorker
         $files = ['./', 'manifest.webmanifest'];
         foreach (self::assetFiles($public) as $rel) {
             $files[] = $rel;
+        }
+        // The texts of this version, so the first start after an update needs no network.
+        foreach (array_keys(I18n::LANGUAGES) as $code) {
+            $files[] = 'api/i18n?lang=' . $code;
         }
         $version = Version::isDev() ? 'dev-' . self::devStamp($public) : Version::current();
         $tpl = (string) file_get_contents(__DIR__ . '/sw.template.js');

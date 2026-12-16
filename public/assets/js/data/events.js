@@ -36,7 +36,7 @@ async function fetchMonth(mk, force = false) {
   const to = addMonths(from, 1);
   const p = (async () => {
     try {
-      const r = await api.get('events', { from, to, force: force ? 1 : '' });
+      const r = await api.get('events', { from, to, force: force ? 1 : '' }, { timeout: 30000 });
       const sig = sigOf(r.events);
       const entry = { events: r.events, at: Date.now(), sig, changed: months.get(mk)?.sig !== sig };
       months.set(mk, entry);
@@ -130,7 +130,7 @@ export function prefetch(around, back = 24, ahead = 24) {
 
 /** One request for [from, to) (whole months), stored month by month. */
 async function fetchSpan(from, to) {
-  const r = await api.get('events', { from, to });
+  const r = await api.get('events', { from, to }, { timeout: 30000 });
   const by = new Map(monthsOf(from, to).map((mk) => [mk, []]));
   for (const ev of r.events) {
     const d = eventDays(ev);

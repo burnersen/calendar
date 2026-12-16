@@ -5,6 +5,36 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.21] - 2026-12-16
+
+### Fixed
+- The app could stop opening at all (a browser error page, even online)
+  when a new version arrived while you were signed out: the service worker
+  kept the redirect to the sign in page as "the app page". It now keeps only
+  the real app page and repairs an affected copy by itself.
+- First start after an update on a poor connection no longer waits for the
+  texts of the new version: the service worker now stores them with the
+  update, and otherwise the app starts with the texts it has after 2.5 s.
+- Requests now give up after a while (reads 10 s, event changes 15 s, event
+  loads 30 s) on a connection that has bars but brings nothing through. The
+  app then works from its copy and queues changes, instead of waiting.
+- New events carry their own ID from the device, so a change that is sent
+  twice (answer lost, then sent again from the queue) never creates a
+  second event.
+- Old copies of the texts no longer pile up in the browser storage with
+  every release.
+
+### Added
+- Launch screens for the iPhone and iPad home screen app, light and dark,
+  in the colour of the app, instead of a white screen while it starts.
+  Re-add the app to the home screen once to get them.
+- The installed app asks the device to keep its offline copy even when
+  space runs low.
+
+### Changed
+- Offline is shown quietly: a small cloud in the top bar (tap it for the
+  explanation). The banner only appears while changes are waiting.
+
 ## [1.1.20] - 2026-12-16
 
 ### Fixed

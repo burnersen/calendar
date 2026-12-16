@@ -27,6 +27,7 @@ $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year'
 <link rel="manifest" href="<?= View::e(View::url('manifest.webmanifest')) ?>">
 <link rel="icon" href="<?= View::e(View::url('assets/icons/icon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= View::e(View::url('assets/icons/apple-touch-icon.png')) ?>">
+<?php require __DIR__ . '/_splash.php'; ?>
 <link rel="preload" href="<?= View::e(View::url('assets/fonts/inter-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= View::e(View::url('assets/fonts/fraunces-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <script src="<?= View::e(View::asset('js/boot.js')) ?>"></script>
@@ -74,6 +75,7 @@ $views = ['day' => 'day', 'week' => 'week', 'month' => 'month', 'year' => 'year'
         <?php endforeach; ?>
       </div>
       <div class="top-actions">
+        <button type="button" class="icon-btn offline-btn" id="offline-btn" hidden aria-label="<?= $t('offline.banner') ?>" title="<?= $t('offline.banner') ?>"><svg class="icon" aria-hidden="true"><use href="#i-cloud-off"/></svg></button>
         <button type="button" class="icon-btn" data-action="search" aria-label="<?= $t('search.title') ?>" title="<?= $t('search.title') ?>"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
         <button type="button" class="icon-btn" id="refresh-btn" aria-label="<?= $t('nav.refresh') ?>" title="<?= $t('nav.refresh') ?>"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
         <button type="button" class="btn btn--primary btn--small top-new" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span><?= $t('event.new_short') ?></span></button>

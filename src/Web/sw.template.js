@@ -14,7 +14,24 @@ const CACHE = 'calendar-' + VERSION;
 const SCOPE = new URL(self.registration.scope);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(new URL(f, SCOPE), { cache: 'reload', credentials: 'same-origin' })))));
+  event.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    const req = (f) => new Request(new URL(f, SCOPE), { cache: 'reload', credentials: 'same-origin' });
+    await c.addAll(FILES.filter((f) => f !== './').map(req));
+    // The app page only when it really is the app page: signed out, the
+    // server sends the sign in page instead (a redirect), and a redirected
+    // answer must never stand in for the app (browsers refuse to show it).
+    // Then the page of the version before is kept, or the network is used.
+    try {
+      const resp = await fetch(req('./'), { redirect: 'manual' });
+      if (resp.ok && resp.type === 'basic' && !resp.redirected) {
+        await c.put(new URL('./', SCOPE), resp);
+        return;
+      }
+    } catch { /* offline: keep the old page below */ }
+    const old = await caches.match(new URL('./', SCOPE));
+    if (old && !old.redirected) await c.put(new URL('./', SCOPE), old);
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -55,7 +72,12 @@ self.addEventListener('fetch', (event) => {
         if (resp.ok && !resp.redirected) c.put(key, resp.clone());
         return resp;
       });
-      const hit = await c.match(key);
+      let hit = await c.match(key);
+      if (hit?.redirected) {
+        // Left by an older version: not usable for a page, so use the network.
+        await c.delete(key);
+        hit = null;
+      }
       if (hit) {
         event.waitUntil(net.catch(() => null));
         return hit;

@@ -56,7 +56,7 @@ export async function flush() {
     for (const op of await store.queueAll()) {
       let r;
       try {
-        r = await api.post(op.kind === 'delete' ? 'events/delete' : 'events/save', op.payload);
+        r = await api.post(op.kind === 'delete' ? 'events/delete' : 'events/save', op.payload, { timeout: 15000 });
       } catch (e) {
         if (e.offline) break;
         emit('queue:failed', { op, error: e });

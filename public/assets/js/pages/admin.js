@@ -157,7 +157,7 @@ async function system(host) {
       list),
     section(t('admin.update'), upd));
   try {
-    const u = await api.get('admin/update');
+    const u = await api.get('admin/update', null, { timeout: 0 });
     if (u.disabled) { fill(upd, h('p.muted.small', t('admin.update_disabled'))); return; }
     const autoLine = h('p.muted.small', u.auto ? t('admin.auto_update_on') : t('admin.auto_update_off'),
       u.last?.at ? ' ' + (u.last.ok ? t('admin.auto_update_last', u.last.to, new Date(u.last.at * 1000).toLocaleString()) : t('admin.auto_update_failed', new Date(u.last.at * 1000).toLocaleString())) : '');
@@ -178,7 +178,7 @@ async function system(host) {
               // while the server finishes it: ask a few times what runs now.
               for (let i = 0; i < 12 && !version; i++) {
                 await new Promise((r) => setTimeout(r, 5000));
-                const now = await api.get('admin/update').catch(() => null);
+                const now = await api.get('admin/update', null, { timeout: 0 }).catch(() => null);
                 if (now && now.current === u.latest) version = now.current;
               }
               if (!version) { toastError(err.message); return; }

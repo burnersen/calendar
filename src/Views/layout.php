@@ -21,6 +21,7 @@ $lang = I18n::language();
 <link rel="manifest" href="<?= View::e(View::url('manifest.webmanifest')) ?>">
 <link rel="icon" href="<?= View::e(View::url('assets/icons/icon.svg')) ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= View::e(View::url('assets/icons/apple-touch-icon.png')) ?>">
+<?php require __DIR__ . '/_splash.php'; ?>
 <script src="<?= View::e(View::asset('js/boot.js')) ?>"></script>
 <link rel="stylesheet" href="<?= View::e(View::asset('css/base.css')) ?>">
 <link rel="stylesheet" href="<?= View::e(View::asset('css/auth.css')) ?>">

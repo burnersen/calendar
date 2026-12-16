@@ -18,7 +18,7 @@ export async function loadCached() {
 
 export async function load() {
   try {
-    const r = await api.get('calendars');
+    const r = await api.get('calendars', null, { timeout: 20000 });
     list = r.calendars;
     await store.put('calendars', list);
   } catch (e) {

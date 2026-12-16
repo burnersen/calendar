@@ -28,7 +28,11 @@ async function loadStrings(lang) {
   const key = 'cal.i18n.' + lang + '.' + (boot.version || '');
   const fetchStrings = async () => {
     const r = await api.get('i18n', { lang });
-    try { localStorage.setItem(key, JSON.stringify(r.strings)); } catch { /* full */ }
+    try {
+      // One copy per language: older versions would fill the storage over time.
+      for (const k of Object.keys(localStorage)) if (k !== key && k.startsWith('cal.i18n.' + lang + '.')) localStorage.removeItem(k);
+      localStorage.setItem(key, JSON.stringify(r.strings));
+    } catch { /* full */ }
     return r;
   };
   // Texts of this version on hand: start with them, no waiting for the network.
@@ -38,13 +42,18 @@ async function loadStrings(lang) {
     fetchStrings().catch(() => null);
     return;
   }
-  try {
-    const r = await fetchStrings();
-    setStrings(r.lang, r.strings);
-  } catch {
-    const cached = Object.keys(localStorage).filter((k) => k.startsWith('cal.i18n.' + lang)).map((k) => localStorage.getItem(k))[0];
-    setStrings(lang, cached ? JSON.parse(cached) : {});
-  }
+  // New version (the service worker normally has its texts already): ask,
+  // but on a poor connection start with the texts of an older version
+  // after a moment instead of waiting. The fresh ones follow when they come.
+  const older = Object.keys(localStorage).filter((k) => k.startsWith('cal.i18n.' + lang + '.')).map((k) => localStorage.getItem(k))[0];
+  const fresh = fetchStrings();
+  const r = await Promise.race([
+    fresh.catch(() => null),
+    new Promise((res) => setTimeout(() => res(null), older ? 2500 : 10000)),
+  ]);
+  if (r) { setStrings(r.lang, r.strings); return; }
+  setStrings(lang, older ? JSON.parse(older) : {});
+  fresh.then((x) => setStrings(x.lang, x.strings), () => null);
 }
 
 /** Asks the server for the session; offline: false. Throws on other errors. */
@@ -112,6 +121,7 @@ async function start() {
   openPageFromHash();
   window.addEventListener('hashchange', openPageFromHash);
   registerServiceWorker();
+  keepStorage();
   startPolling();
   // Two years back and ahead in one go, so scrolling around needs no waiting.
   setTimeout(() => events.prefetch(todayKey()).catch(() => null), 1200);
@@ -151,6 +161,7 @@ function wireShell() {
   for (const b of document.querySelectorAll('[data-page]')) b.addEventListener('click', () => openPage(b.dataset.page));
   $('#logout-btn').addEventListener('click', logout);
   $('#refresh-btn')?.addEventListener('click', manualRefresh);
+  $('#offline-btn')?.addEventListener('click', () => toast(t('offline.banner'), { timeout: 3000 }));
   on('search:open', async () => (await import('./pages/search.js')).openSearch());
   on('page:open', (p) => openPage(p));
 
@@ -187,9 +198,12 @@ function mainMenu(anchor, shell) {
 function renderBanner() {
   const host = $('#banner');
   const items = [];
+  // Offline is shown quietly, like a native app: a small cloud in the top
+  // bar. A banner only when changes are waiting to be sent.
+  const off = $('#offline-btn');
+  if (off) off.hidden = state.online;
   if (!state.online) {
-    items.push(h('div.banner.banner--offline', icon('cloud-off'),
-      h('span', t('offline.banner') + (queue.count() ? ' ' + t('offline.waiting', queue.count()) : ''))));
+    if (queue.count()) items.push(h('div.banner.banner--offline', icon('cloud-off'), h('span', t('offline.banner') + ' ' + t('offline.waiting', queue.count()))));
   } else if (queue.count()) {
     items.push(h('div.banner', icon('sync'), h('span', t('offline.syncing', queue.count()))));
   }
@@ -255,6 +269,16 @@ function birthdayNotice() {
     const text = soon.slice(0, 3).map((b) => b.name + ' (' + (b.date === todayKey() ? t('day.today') : fdate(b.date, { weekday: 'short', day: 'numeric', month: 'short' })) + ')').join(', ');
     toast(t('birthday.soon', text), { timeout: 9000 });
   }).catch(() => null);
+}
+
+/**
+ * Asks the browser to keep the offline copy even when the device runs low
+ * on space. Only in the installed app: there it is granted without asking,
+ * a browser tab could show a prompt.
+ */
+function keepStorage() {
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (installed && navigator.storage?.persist) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => null);
 }
 
 /**

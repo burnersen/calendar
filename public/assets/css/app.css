@@ -74,6 +74,8 @@
 .banner--offline { background: color-mix(in srgb, var(--ink) 8%, var(--paper)); }
 .banner--warn { background: color-mix(in srgb, var(--warn) 14%, var(--paper)); border-color: transparent; }
 .banner .icon { color: var(--ink-2); }
+.offline-btn { color: var(--ink-2); opacity: .75; }
+.offline-btn[hidden] { display: none; }
 
 /* The stage: the paper the views are drawn on. */
 .stage {

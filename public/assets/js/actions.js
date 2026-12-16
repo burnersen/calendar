@@ -58,6 +58,9 @@ export async function save(original, data, opts = {}) {
   const payload = {
     calendar: original ? original.calendar : opts.calendar,
     href: original?.href || undefined,
+    // New events carry their own ID: if the answer gets lost on a bad
+    // connection and the change is sent again, no second event appears.
+    uid: original?.href ? undefined : crypto.randomUUID(),
     etag: opts.noEtag ? undefined : original?.etag || undefined,
     occurrence: original?.occurrence || undefined,
     scope,
@@ -65,7 +68,7 @@ export async function save(original, data, opts = {}) {
     data,
   };
   try {
-    let r = await api.post('events/save', payload);
+    let r = await api.post('events/save', payload, { timeout: 15000 });
     if (r.ok === false && r.error === 'conflict') {
       const choice = await resolveConflict({ kind: 'save', payload }, r);
       if (choice === 'mine') r = await api.post('events/save', { ...payload, etag: r.etag });
@@ -114,7 +117,7 @@ export async function remove(ev) {
   }
   const payload = { calendar: ev.calendar, href: ev.href, etag: ev.etag, occurrence: ev.occurrence || undefined, scope };
   try {
-    const r = await api.post('events/delete', payload);
+    const r = await api.post('events/delete', payload, { timeout: 15000 });
     if (r.ok === false && r.error === 'conflict') {
       const choice = await resolveConflict({ kind: 'delete', payload }, r);
       if (choice === 'mine') await api.post('events/delete', { ...payload, etag: r.etag });

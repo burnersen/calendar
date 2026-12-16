@@ -28,7 +28,7 @@ export async function year(y) {
     loading.set(k, (async () => {
       let data;
       try {
-        data = await api.get('holidays', { year: y });
+        data = await api.get('holidays', { year: y }, { timeout: 30000 });
         await store.put('hol:' + k, data);
       } catch (e) {
         if (!e.offline) throw e;
@@ -52,7 +52,7 @@ export async function ensure(from, to) {
 export async function loadBirthdays(force = false) {
   if (birthdays && !force && Date.now() - birthdaysAt < 15 * 60000) return birthdays;
   try {
-    const r = await api.get('birthdays', force ? { force: 1 } : {});
+    const r = await api.get('birthdays', force ? { force: 1 } : {}, { timeout: 30000 });
     birthdays = r.birthdays;
     await store.put('birthdays', birthdays);
   } catch (e) {
