@@ -144,16 +144,15 @@ Format wie `src/Providers/templates.php`).
 
 Unter Verwaltung, System siehst du, wenn es ein neueres Release gibt, und
 kannst es installieren: Die App lädt das ZIP, prüft es gegen
-`SHA256SUMS.txt`, sichert die Programmdateien nach `data/backups/` und ersetzt
-nur Programmordner. `config/` und `data/` werden nie angefasst. Alternativ ein
+`SHA256SUMS.txt` und überschreibt nur die Programmordner. Es werden keine
+Sicherungen angelegt, damit sich auf dem Webspace nichts ansammelt. `config/` und `data/` werden nie angefasst. Alternativ ein
 neues Release-ZIP per FTP über die alten Programmdateien laden.
 
 **Automatische Updates** (standardmäßig an): Wann immer die App aufgerufen
 wird, höchstens alle fünf Minuten, schaut der Server nach der Antwort nach
-einem neueren Release und installiert es genauso. Geht dabei etwas schief,
-kommt die Sicherung sofort zurück; stirbt die neue Version mit einem
-schweren Fehler, bevor sie je geantwortet hat, spielt `public/index.php` die
-Sicherung von selbst zurück. Offene Apps holen sich die neue Version von
+einem neueren Release und installiert es genauso: laden, prüfen,
+überschreiben. Es gibt keine Sicherung und keinen Rückweg; ein kaputtes
+Release wird mit dem nächsten repariert. Offene Apps holen sich die neue Version von
 selbst, sobald kein Fenster offen ist. Abschalten unter Verwaltung,
 Einstellungen, oder mit `'updates' => ['auto' => false]` in
 `config/config.php` (`auto_interval` legt die Sekunden zwischen zwei

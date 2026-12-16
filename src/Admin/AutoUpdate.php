@@ -18,7 +18,7 @@ use Calendar\Core\Version;
  * Updates without anyone pressing a button: after a page or API request
  * has been answered, at most every few minutes (updates.auto_interval),
  * the server asks GitHub for a newer release and installs it with the
- * Updater (checksum, backup, rollback). Works without cron, because it
+ * Updater (checksum, then overwrite; no backups). Works without cron, because it
  * runs whenever someone opens the app. Off when the administrator turns
  * it off, or with updates.auto = false in config/config.php.
  */
@@ -104,7 +104,7 @@ final class AutoUpdate
             ignore_user_abort(true);
             $updater = $this->updater();
             $info = $updater->check();
-            if (!$info['newer'] || $this->failedBefore($info['latest'])) {
+            if (!$info['newer']) {
                 return;
             }
             Log::info('auto update', ['from' => $info['current'], 'to' => $info['latest']]);
@@ -122,14 +122,6 @@ final class AutoUpdate
             flock($lock, LOCK_UN);
             fclose($lock);
         }
-    }
-
-    /** A version that already died after installing and was rolled back is not tried again by itself. */
-    private function failedBefore(string $version): bool
-    {
-        $f = $this->app->config->dataDir() . '/update-rolled-back.json';
-        $info = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
-        return is_array($info) && ($info['to'] ?? null) === $version;
     }
 
     private function updater(): Updater

@@ -139,15 +139,15 @@ More templates can be added in `config/provider-templates.php` (same format as
 
 Administration, System shows when a newer release exists and installs it: it
 downloads the ZIP, checks it against `SHA256SUMS.txt`, backs up the program
-files into `data/backups/` and replaces only program folders. `config/` and
+and overwrites only the program folders. No backups are made, so nothing
+piles up on your web space. `config/` and
 `data/` are never touched. You can also upload a new release ZIP by FTP over
 the old program files.
 
 **Automatic updates** (on by default): whenever the app is opened, at most
 every five minutes, the server looks for a newer release after it has
-answered and installs it the same way. If anything fails, the backup goes
-back at once; if the new version dies with a fatal error before it ever
-answered, `public/index.php` puts the backup back by itself. Open apps pick up
+answered and installs it the same way: download, check, overwrite. There is
+no backup and no way back; a broken release is fixed by the next one. Open apps pick up
 the new version on their own as soon as no window is open. Switch it off
 under Administration, Settings, or with `'updates' => ['auto' => false]` in
 `config/config.php` (`auto_interval` sets the seconds between two looks).

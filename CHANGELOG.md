@@ -5,6 +5,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.20] - 2026-12-16
+
+### Fixed
+- Updates no longer make backups. Each update zipped the program folders,
+  including the whole web folder; with the single file installer the program
+  sits inside the web folder, so every backup also held all earlier backups
+  and grew to gigabytes within days, until the host locked the web space.
+- Updates now simply overwrite the program files: no backup, no rollback, no
+  pending marker. The download goes to one fixed file in data/cache/ that is
+  deleted right after.
+- On the first request the new version deletes data/backups/ and the old
+  rollback markers by itself.
+- Old PHP session files in data/sessions/ are now deleted by the regular
+  clean up (many hosts never run PHP's own session clean up there).
+
 ## [1.1.19] - 2026-12-16
 
 ### Changed

@@ -79,7 +79,7 @@ final class Installer
                 'link' => View::url('login'),
             ]));
         }
-        foreach (['data', 'data/logs', 'data/sessions', 'data/backups', 'data/cache'] as $d) {
+        foreach (['data', 'data/logs', 'data/sessions', 'data/cache'] as $d) {
             if (!is_dir($root . '/' . $d)) {
                 @mkdir($root . '/' . $d, 0700, true);
             }

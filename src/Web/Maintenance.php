@@ -32,6 +32,25 @@ final class Maintenance
         if ($app->config->bool('throttle.htaccess_ban')) {
             HtaccessBan::write((defined('CAL_PUBLIC') ? (string) constant('CAL_PUBLIC') : $app->config->root() . '/public') . '/.htaccess', $app->throttle()->longBlockedIps());
         }
+        self::cleanSessions($app->config->dataDir() . '/sessions', max(3600, $app->config->int('session.absolute_hours', 24) * 3600) + 3600);
         $app->settings()->set($fromCron ? 'cron_last_run' : 'maintenance_last_run', (string) time());
+    }
+
+    /**
+     * Session files of PHP in data/sessions/. Many hosts never run PHP's own
+     * session cleanup (gc_probability 0, cleanup only by a cron job for the
+     * system folder), so without this the folder grows without end.
+     */
+    public static function cleanSessions(string $dir, int $maxAge, ?int $now = null): int
+    {
+        $now ??= time();
+        $n = 0;
+        foreach (glob($dir . '/sess_*') ?: [] as $f) {
+            $m = @filemtime($f);
+            if ($m !== false && $now - $m > $maxAge && @unlink($f)) {
+                $n++;
+            }
+        }
+        return $n;
     }
 }

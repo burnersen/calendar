@@ -64,9 +64,6 @@ final class Kernel
 
         $resp = self::dispatch($app, $ctx, $req);
         $resp->send();
-        if ($resp->status < 500) {
-            Updater::confirmRunning($root);
-        }
         self::afterResponse($app, $req);
     }
 
@@ -85,6 +82,7 @@ final class Kernel
         } elseif (function_exists('litespeed_finish_request')) {
             litespeed_finish_request();
         }
+        Updater::cleanLeftovers($app->config->dataDir());
         self::housekeeping($app);
         if ($update) {
             (new AutoUpdate($app))->run();

@@ -10,7 +10,6 @@ declare(strict_types=1);
 
 namespace Calendar\Tests\Unit\Admin;
 
-use Calendar\Admin\Backup;
 use Calendar\Admin\Updater;
 use PHPUnit\Framework\TestCase;
 
@@ -63,24 +62,52 @@ final class UpdaterTest extends TestCase
         self::assertFileDoesNotExist(dirname($this->root) . '/escape.php');
     }
 
-    public function testBackupCanBeUnpackedAgainForARollback(): void
+    public function testLeftoversOfOldVersionsAreRemoved(): void
     {
-        $backup = Backup::programFiles($this->root);
-        Updater::unpack($this->zip(['calendar/public/index.php' => 'broken']), $this->root);
-        self::assertSame('broken', file_get_contents($this->root . '/public/index.php'));
-        Updater::unpack($backup, $this->root);
-        self::assertSame('old index', file_get_contents($this->root . '/public/index.php'));
-        self::assertStringContainsString('1.0.0', (string) file_get_contents($this->root . '/src/Core/Version.php'));
+        $data = $this->root . '/data';
+        mkdir($data . '/backups/nested', 0777, true);
+        mkdir($data . '/cache', 0777, true);
+        file_put_contents($data . '/backups/program-1.zip', str_repeat('x', 1000));
+        file_put_contents($data . '/backups/nested/a.zip', 'y');
+        file_put_contents($data . '/update-pending.json', '{}');
+        file_put_contents($data . '/update-rolled-back.json', '{}');
+        file_put_contents($data . '/cache/' . Updater::DOWNLOAD, 'zip');
+        file_put_contents($data . '/keep.txt', 'stays');
+        Updater::cleanLeftovers($data);
+        self::assertDirectoryDoesNotExist($data . '/backups');
+        self::assertFileDoesNotExist($data . '/update-pending.json');
+        self::assertFileDoesNotExist($data . '/update-rolled-back.json');
+        self::assertFileDoesNotExist($data . '/cache/' . Updater::DOWNLOAD);
+        self::assertSame('stays', file_get_contents($data . '/keep.txt'));
+        Updater::cleanLeftovers($data); // nothing left to do: no error
     }
 
-    public function testPendingMarkerIsRemovedOnceTheNewVersionRuns(): void
+    public function testNoCodeMakesBackupsAnyMore(): void
     {
-        Updater::markPending($this->root, $this->root . '/data/backups/program-x.zip', '1.0.0', '1.1.0');
-        $marker = $this->root . '/data/' . Updater::PENDING;
-        self::assertFileExists($marker);
-        $info = json_decode((string) file_get_contents($marker), true);
-        self::assertSame('program-x.zip', $info['backup']);
-        Updater::confirmRunning($this->root);
-        self::assertFileDoesNotExist($marker);
+        $src = dirname(__DIR__, 3) . '/src';
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($src, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            /** @var \SplFileInfo $f */
+            if ($f->getExtension() !== 'php' || str_contains($f->getPathname(), '/Lang/')) {
+                continue;
+            }
+            $code = (string) file_get_contents($f->getPathname());
+            self::assertDoesNotMatchRegularExpression('~ZipArchive::CREATE~', $code, $f->getPathname() . ' creates ZIP files');
+        }
+    }
+
+    public function testOldSessionFilesAreRemoved(): void
+    {
+        $dir = $this->root . '/data/sessions';
+        mkdir($dir, 0777, true);
+        file_put_contents($dir . '/sess_old', 'a');
+        touch($dir . '/sess_old', time() - 10 * 86400);
+        file_put_contents($dir . '/sess_new', 'b');
+        file_put_contents($dir . '/other', 'c');
+        touch($dir . '/other', time() - 10 * 86400);
+        self::assertSame(1, \Calendar\Web\Maintenance::cleanSessions($dir, 86400));
+        self::assertFileDoesNotExist($dir . '/sess_old');
+        self::assertFileExists($dir . '/sess_new');
+        self::assertFileExists($dir . '/other');
     }
 }

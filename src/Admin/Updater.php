@@ -19,12 +19,13 @@ use Calendar\Dav\HttpClient;
  *   1. ask GitHub for the newest release,
  *   2. download calendar-vX.Y.Z.zip and SHA256SUMS.txt from that release,
  *   3. compare the checksum, refuse on any difference,
- *   4. back up the program files to data/backups/ (config/ and data/ are never touched),
- *   5. unpack over the program folders, file by file, through temporary names,
- *   6. check the result; on any failure put the backup back (rollback).
- * After that a marker (data/update-pending.json) stays until a request ran
- * fine with the new version; public/index.php rolls back from the backup
- * if the new version dies with a fatal error before that.
+ *   4. unpack over the program folders, file by file, through temporary names
+ *      (config/ and data/ are never touched),
+ *   5. check that the new files are there.
+ * No backups and no rollback, on purpose: a backup per update filled a
+ * shared web space with gigabytes and got it locked (1.1.19). The download
+ * goes to one fixed file, data/cache/update.zip, which is deleted right
+ * after. Nothing the updater writes can grow with the number of updates.
  * GitHub's download servers are on a fixed allow list.
  */
 final class Updater
@@ -90,22 +91,18 @@ final class Updater
         if (!hash_equals($expected, hash('sha256', $zip))) {
             throw new \RuntimeException('checksum mismatch');
         }
-        $tmp = $this->root . '/data/backups/update-' . bin2hex(random_bytes(4)) . '.zip';
+        $tmp = $this->root . '/data/cache/' . self::DOWNLOAD;
         @mkdir(dirname($tmp), 0700, true);
-        file_put_contents($tmp, $zip);
         try {
-            $backup = Backup::programFiles($this->root, $this->publicDir);
-            try {
-                self::unpack($tmp, $this->root, $this->publicDir);
-                $this->verify($info['latest']);
-            } catch (\Throwable $e) {
-                self::unpack($backup, $this->root, $this->publicDir);
-                throw new \RuntimeException('update failed and was rolled back: ' . $e->getMessage(), 0, $e);
+            if (file_put_contents($tmp, $zip) !== strlen($zip)) {
+                throw new \RuntimeException('cannot write download');
             }
+            unset($zip);
+            self::unpack($tmp, $this->root, $this->publicDir);
+            $this->verify($info['latest']);
         } finally {
             @unlink($tmp);
         }
-        self::markPending($this->root, $backup, $info['current'], $info['latest']);
         return $info['latest'];
     }
 
@@ -124,21 +121,40 @@ final class Updater
         }
     }
 
-    public const PENDING = 'update-pending.json';
+    /** The one file a download is kept in while it is unpacked (in data/cache/). */
+    public const DOWNLOAD = 'update.zip';
 
-    /** Notes the backup to go back to, until the new version has run once (see public/index.php). */
-    public static function markPending(string $root, string $backup, string $from, string $to): void
+    /**
+     * Removes what older versions left behind: data/backups/ (one ZIP per
+     * update, see the class comment), the rollback markers and a download
+     * that was cut off. Cheap when there is nothing to do.
+     */
+    public static function cleanLeftovers(string $dataDir): void
     {
-        @file_put_contents($root . '/data/' . self::PENDING, (string) json_encode(['backup' => basename($backup), 'from' => $from, 'to' => $to, 'at' => time()]), LOCK_EX);
+        if (is_dir($dataDir . '/backups') && !is_link($dataDir . '/backups')) {
+            @set_time_limit(300);
+            self::removeTree($dataDir . '/backups');
+        }
+        foreach (['update-pending.json', 'update-rolled-back.json', 'cache/' . self::DOWNLOAD] as $f) {
+            if (is_file($dataDir . '/' . $f)) {
+                @unlink($dataDir . '/' . $f);
+            }
+        }
     }
 
-    /** The new version answered a request without dying: forget the marker. */
-    public static function confirmRunning(string $root): void
+    /** Deletes a folder with everything in it; links are removed, never followed. */
+    private static function removeTree(string $dir): void
     {
-        $f = $root . '/data/' . self::PENDING;
-        if (is_file($f)) {
-            @unlink($f);
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $f) {
+            /** @var \SplFileInfo $f */
+            if ($f->isDir() && !$f->isLink()) {
+                @rmdir($f->getPathname());
+            } else {
+                @unlink($f->getPathname());
+            }
         }
+        @rmdir($dir);
     }
 
     private function download(string $url, int $limit): string
