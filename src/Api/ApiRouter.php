@@ -104,6 +104,12 @@ final class ApiRouter
             I18n::setLanguage((string) $services->prefs()->get('lang'));
         }
         // Calendar requests can take seconds; release the session lock so they run side by side.
+        // The CSRF token must be in the session before it is closed: a session
+        // just restored from the "stay signed in" cookie has none yet, and a
+        // token made after closing would be sent out but never stored.
+        if ($this->ctx->signedIn()) {
+            Csrf::token();
+        }
         if (!in_array($method, ['totpSetup', 'totpEnable', 'deleteAccount', 'signOutEverywhere'], true)) {
             Session::close();
         }

@@ -35,7 +35,7 @@ export class ApiError extends Error {
 // may have gone through even when its answer is lost.
 const TIMEOUT_GET = 10000;
 
-async function request(method, path, { query, body, signal, timeout } = {}) {
+async function request(method, path, { query, body, signal, timeout, retried = false } = {}) {
   let url = base + 'api/' + path;
   if (query) {
     const q = new URLSearchParams();
@@ -81,6 +81,17 @@ async function request(method, path, { query, body, signal, timeout } = {}) {
     throw new ApiError('offline', 'bad response', resp.status);
   }
   emit('net:online');
+  if (resp.status === 403 && data.error === 'csrf' && method !== 'GET' && !retried) {
+    // The token belongs to another session than the cookie now names: after
+    // the app was closed, requests that run side by side at the start each
+    // sign in again from the "stay signed in" cookie, and the last one wins.
+    // Fetch the token of the current session and send the change once more.
+    try {
+      const s = await request('GET', 'session', {});
+      if (s.csrf) configure({ csrf: s.csrf });
+    } catch { /* keep the error below */ }
+    if (csrf) return request(method, path, { query, body, signal, timeout, retried: true });
+  }
   if (data.ok === false && data.error !== 'conflict') {
     throw new ApiError(data.error || 'server', data.message, resp.status, data);
   }

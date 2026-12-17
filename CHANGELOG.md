@@ -5,6 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.22] - 2026-12-17
+
+### Fixed
+- Saving failed with "Die Seite war zu lange offen" after the app had been
+  closed (session over, signed in again by "stay signed in"). The new
+  session got its CSRF token only after it was already closed, so the token
+  the app received was never stored. The token is now stored first. Since
+  1.1.19 the app starts from its copy, so this sign in happens on API
+  requests; 1.1.21 added one more request at the start, which made it
+  happen nearly every time.
+- If a change is still refused for its token, the app fetches the current
+  token once and sends the change again, without a message.
+
 ## [1.1.21] - 2026-12-16
 
 ### Fixed
