@@ -22,31 +22,9 @@ diesen Kalendern fehlt:
 
 **English:** [README.md](README.md)
 
-## Datenschutz und Sicherheit
+## Datenschutz in Kürze
 
-- Zugangsdaten, Einstellungen und zwischengespeicherte Termine jedes Nutzers
-  sind mit einem Schlüssel verschlüsselt, den es nur gibt, solange dieser Nutzer
-  angemeldet ist (Argon2id aus Passwort und Server-Geheimnis,
-  XChaCha20-Poly1305). Der Wiederherstellungscode ist der zweite Weg zu diesem
-  Schlüssel. **Der Administrator kann keine Kalenderdaten, Konten oder
-  Einstellungen anderer Nutzer lesen**, und wer die Datenbank kopiert, auch nicht.
-  Grenze: Wer den Server selbst kontrolliert und den Programmcode ändert, könnte
-  beim nächsten Anmelden das Passwort mitlesen. Das gilt für jede Web-App, die
-  du nicht selbst betreibst. Betreibe sie also selbst oder bei jemandem, dem du
-  vertraust.
-- Die Offline-Kopie im Browser ist verschlüsselt, der Schlüssel liegt aber im
-  selben Browserprofil. Sie schützt gegen fremde Skripte, nicht gegen jemanden,
-  der dein entsperrtes Gerät in der Hand hat. Beim Abmelden wird sie gelöscht.
-- Passwort vergessen und kein Wiederherstellungscode heißt: Das Konto muss neu
-  eingerichtet werden. Die Kalender selbst liegen weiter sicher beim Anbieter.
-- Strenge Content Security Policy (keine Inline-Skripte), CSRF-Schutz, gehärtete
-  Sitzungen, optionale Zwei-Faktor-Anmeldung (TOTP), wachsende Wartezeiten pro
-  Konto und Sperren pro Adresse nach Fehlversuchen (ein Fremder kann dein Konto
-  so nicht aussperren), Schutz vor Anfragen ins eigene Netz (SSRF) bei
-  eigenen Serveradressen.
-- Logs enthalten keine Passwörter und keine Termininhalte.
-
-Details und wie du ein Problem meldest: [SECURITY.md](SECURITY.md).
+Zugangsdaten, Einstellungen und zwischengespeicherte Termine jedes Nutzers sind mit einem Schlüssel verschlüsselt, den es nur gibt, solange er angemeldet ist. **Der Administrator kann keine Kalenderdaten der Nutzer lesen.** Details: [Anleitung](ANLEITUNG.md#datenschutz-und-sicherheit) und [SECURITY.md](SECURITY.md).
 
 ## Voraussetzungen
 
@@ -140,92 +118,13 @@ Format wie `src/Providers/templates.php`).
 5. Client-ID und Clientschlüssel in der App eintragen: Verwaltung,
    Einstellungen. Der Schlüssel wird verschlüsselt gespeichert.
 
-## Updates
+## Mehr
 
-Unter Verwaltung, System siehst du, wenn es ein neueres Release gibt, und
-kannst es installieren: Die App lädt das ZIP, prüft es gegen
-`SHA256SUMS.txt` und überschreibt nur die Programmordner. Es werden keine
-Sicherungen angelegt, damit sich auf dem Webspace nichts ansammelt. `config/` und `data/` werden nie angefasst. Alternativ ein
-neues Release-ZIP per FTP über die alten Programmdateien laden.
+**[Ausführliche Anleitung](ANLEITUNG.md):** Datenschutz und Sicherheit im Detail, Updates, Cron, Konfiguration, Offline und iPhone, die Test-Checkliste vor einem Release und Entwicklung.
 
-**Automatische Updates** (standardmäßig an): Wann immer die App aufgerufen
-wird, höchstens alle fünf Minuten, schaut der Server nach der Antwort nach
-einem neueren Release und installiert es genauso: laden, prüfen,
-überschreiben. Es gibt keine Sicherung und keinen Rückweg; ein kaputtes
-Release wird mit dem nächsten repariert. Offene Apps holen sich die neue Version von
-selbst, sobald kein Fenster offen ist. Abschalten unter Verwaltung,
-Einstellungen, oder mit `'updates' => ['auto' => false]` in
-`config/config.php` (`auto_interval` legt die Sekunden zwischen zwei
-Nachfragen fest).
+## Haftungsausschluss
 
-Datenbankänderungen laufen beim nächsten Aufruf von selbst.
-
-## Cron (optional)
-
-```
-php /pfad/zu/calendar-app/bin/cron.php
-```
-
-Einmal pro Stunde reicht völlig. Räumt alte Fehlversuche und abgelaufene Tokens
-weg und erneuert die optionale `.htaccess`-Sperrliste. Ohne Cron passiert das
-ab und zu bei normalen Aufrufen.
-
-## Konfiguration
-
-Der Installer schreibt `config/config.php`. Was dort nicht steht, nimmt den
-Standardwert; `config/config.example.php` erklärt jede Option, unter anderem:
-
-- `throttle`: Stufen für Sperren nach Fehlversuchen, optionale `.htaccess`-Sperre
-- `dav.extra_ports`: Ports neben 443 für eigene Server
-- `dav.internal_servers`: Server im eigenen Netz, die ohne HTTPS oder unter
-  privaten Adressen erreichbar sein dürfen, nur exakte Ursprünge, zum Beispiel
-  `['http://192.168.1.20:5232']`
-- `trusted_proxies`: nur hinter einem Reverse Proxy, den du selbst betreibst
-- `updates`: Update-Prüfung und Installation in der App
-
-Einstellungen für Nutzer (offene Registrierung, welche eigenen Server erlaubt
-sind, Google-Client) liegen im Admin-Bereich.
-
-## Offline und iPhone
-
-Die App hält eine verschlüsselte Kopie von dem, was du angesehen hast, und eine
-Warteschlange für offline gemachte Änderungen. Auf dem iPhone über Teilen, „Zum
-Home-Bildschirm" hinzufügen: Safari löscht Website-Speicher manchmal nach
-einigen Wochen ohne Nutzung, eine installierte Web-App behält ihn.
-Erinnerungen kommen von den Apps deines Anbieters, nicht von dieser Web-App.
-
-## Manuelle Test-Checkliste (vor einem Release)
-
-- [ ] Frische Installation mit dem Installer auf Webhosting (SQLite), einmal mit MySQL
-- [ ] Registrieren, anmelden, abmelden, „angemeldet bleiben", Passwort vergessen mit Wiederherstellungscode
-- [ ] Zwei-Faktor: einschalten, mit Code anmelden, ausschalten
-- [ ] iCloud, Google und einen CalDAV-Server verbinden; Geburtstage erscheinen
-- [ ] Einzeltermin anlegen, ändern, verschieben (ziehen) und löschen; Ganztagstermin über mehrere Tage
-- [ ] Serie: nur diesen, diesen und folgende, alle ändern; nur diesen löschen
-- [ ] Termin zwischendurch im Handykalender ändern: Konfliktdialog bietet beide Fassungen an
-- [ ] Zeitzone: Termin in anderer Zone, Woche über die Zeitumstellung
-- [ ] Feiertage und Brückentage fürs eigene Bundesland, Schulferien, Urlaubsplaner zählt richtig
-- [ ] Handy: Monatsraster mit Agenda, auf eine Woche einklappen, Wochenansicht, Bottom Sheets, dunkles Design
-- [ ] Offline: App ohne Netz öffnen, Termin anlegen, wieder online, er wird verschickt
-- [ ] Admin: Nutzer, Sperren, Update-Prüfung; Admin sieht keine Daten anderer Nutzer
-- [ ] Deutsch und Englisch
-
-## Entwicklung
-
-```bash
-composer install
-vendor/bin/phpunit                                 # Tests
-vendor/bin/phpstan analyse --memory-limit=1G       # statische Analyse, Level 6
-tools/build-release.sh 1.2.3                       # Release-Dateien nach dist/
-```
-
-Aufbau: `src/` (PHP, Namespace `Calendar\`), `public/` (Web-Ordner,
-ES-Module in `public/assets/js` ohne Build-Schritt), `tests/`, `tools/`,
-`installer/`. Releases baut GitHub Actions, sobald ein Tag `vX.Y.Z` gepusht
-wird, oder über Actions, Release, Run workflow (Version, Probelauf an oder
-aus), das legt das Tag auf `main` selbst an. Dependabot-Updates werden von selbst übernommen, wenn die Prüfungen grün
-sind, und führen zu einem Patch-Release, wenn sie eine mitgelieferte
-Abhängigkeit ändern.
+Calendar ist kostenlose Hobby-Software ohne jede Gewähr, Nutzung auf eigene Gefahr. Deine Termine bleiben bei deinem Anbieter; soweit gesetzlich zulässig, haftet der Autor nicht für Schäden oder Datenverlust. Siehe [Lizenz](LICENSE).
 
 ## Lizenz
 
