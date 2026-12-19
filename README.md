@@ -21,6 +21,9 @@ your phone keeps working, and the app adds what those calendars lack:
 
 **Deutsch:** [README.de.md](README.de.md)
 
+<p align="center"><img src="screenshots/month.png" alt="Month view with holidays" width="720"></p>
+<p align="center"><img src="screenshots/week.png" alt="Week view" width="470"> <img src="screenshots/phone.png" alt="On the phone: month grid with agenda" width="200"></p>
+
 ## Privacy in short
 
 Every user's credentials, settings and cached events are encrypted with a key that only exists while that user is signed in. **The administrator cannot read any user's calendar data.** Details: [full guide](MANUAL.md#privacy-and-security) and [SECURITY.md](SECURITY.md).

@@ -22,6 +22,9 @@ diesen Kalendern fehlt:
 
 **English:** [README.md](README.md)
 
+<p align="center"><img src="screenshots/month.png" alt="Monatsansicht mit Feiertagen" width="720"></p>
+<p align="center"><img src="screenshots/week.png" alt="Wochenansicht" width="470"> <img src="screenshots/phone.png" alt="Auf dem Handy: Monatsraster mit Agenda" width="200"></p>
+
 ## Datenschutz in Kürze
 
 Zugangsdaten, Einstellungen und zwischengespeicherte Termine jedes Nutzers sind mit einem Schlüssel verschlüsselt, den es nur gibt, solange er angemeldet ist. **Der Administrator kann keine Kalenderdaten der Nutzer lesen.** Details: [Anleitung](ANLEITUNG.md#datenschutz-und-sicherheit) und [SECURITY.md](SECURITY.md).
