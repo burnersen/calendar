@@ -1,5 +1,7 @@
 # Calendar
 
+### Your own calendar for browser and phone, connected to iCloud, Google and CalDAV
+
 A self hosted calendar for the browser and your phone, installable as an app (PWA).
 It does not keep your events itself: it reads and writes them directly at your
 provider, **iCloud**, **Google** or any **CalDAV** server (Nextcloud, mailbox.org,

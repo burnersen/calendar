@@ -1,5 +1,7 @@
 # Calendar
 
+### Dein eigener Kalender für Browser und Handy, verbunden mit iCloud, Google und CalDAV
+
 Ein selbst gehosteter Kalender für Browser und Handy, installierbar als App (PWA).
 Er speichert deine Termine nicht selbst, sondern liest und schreibt sie direkt
 bei deinem Anbieter: **iCloud**, **Google** oder jeder **CalDAV**-Server
